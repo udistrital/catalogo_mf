@@ -186,8 +186,55 @@
       "enlace": "https://accesoud.portaloas.udistrital.edu.co",
       "imagen": "assets/images/metis.png"
     }
+  },
+  "CHAT": {
+    "LAUNCHER": {
+      "OPEN": "Open the OATI Assistant",
+      "LABEL": "OATI Assistant"
+    },
+    "HEADER": {
+      "TITLE": "OATI Assistant",
+      "SUBTITLE": "Guidance on institutional systems and services"
+    },
+    "ACTION": {
+      "NEW": "New conversation",
+      "CLOSE": "Close assistant"
+    },
+    "WELCOME": {
+      "TITLE": "How can we guide you?",
+      "INTRO": "Ask about Universidad Distrital applications and institutional services. I can guide you using the information currently available.",
+      "PRECISION_LEAD": "For a more accurate answer,",
+      "PRECISION_HIGHLIGHT": "include the system name and explain what you need to know or do",
+      "PRECISION_DETAIL": "You can mention the feature, process, or difficulty you are experiencing.",
+      "PROBLEM_LEAD": "If you are reporting a problem, describe what you were trying to do and the error message,",
+      "PRIVACY_HIGHLIGHT": "without sharing passwords, identification numbers, or personal information"
+    },
+    "MESSAGE": {
+      "YOU": "You",
+      "ASSISTANT": "OATI Assistant"
+    },
+    "STATUS": {
+      "THINKING": "Consulting authorized information"
+    },
+    "SOURCES": {
+      "TITLE": "Sources consulted"
+    },
+    "COMPOSER": {
+      "LABEL": "Write your question",
+      "PLACEHOLDER": "Ask about a system or service...",
+      "SEND": "Send message",
+      "PRIVACY": "Answers depend on the available documentation. Do not share sensitive information."
+    },
+    "ERROR": {
+      "RETRY": "Try again",
+      "INVALID_RESPONSE": "The assistant returned a response we could not process.",
+      "SESSION": "We could not validate this conversation session.",
+      "SESSION_STORAGE": "This browser cannot create a secure chat session.",
+      "TIMEOUT": "The response is taking longer than expected. Please try again.",
+      "RATE_LIMIT": "You have made several requests. Please wait a moment to continue.",
+      "INVALID_REQUEST": "We could not send this message. Please review its content.",
+      "CONNECTION": "The assistant is offline. The catalog is still available.",
+      "UNAVAILABLE": "The assistant is temporarily unavailable. Please try again in a few minutes."
+    }
   }
-
-
 }
-
