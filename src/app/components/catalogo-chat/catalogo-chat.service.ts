@@ -1,0 +1,158 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { catchError, map, Observable, throwError, timeout } from 'rxjs';
+
+import { environment } from '../../../environments/environment';
+
+export interface CatalogoChatSource {
+  titulo: string;
+  url: string;
+}
+
+export interface CatalogoChatResponse {
+  respuesta: string;
+  session_id: string;
+  fuentes: CatalogoChatSource[];
+  request_id?: string;
+}
+
+export class CatalogoChatRequestError extends Error {
+  constructor(
+    readonly userMessage: string,
+    readonly retryable: boolean,
+    readonly status: number,
+    readonly translationKey = '',
+  ) {
+    super(userMessage);
+    this.name = 'CatalogoChatRequestError';
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class CatalogoChatService {
+  private readonly http = inject(HttpClient);
+
+  sendMessage(message: string, sessionId: string): Observable<CatalogoChatResponse> {
+    return this.http.post<CatalogoChatResponse>(environment.chatApiUrl, {
+      mensaje: message,
+      session_id: sessionId,
+    }).pipe(
+      timeout(environment.chatTimeoutMs),
+      map((response) => this.normalizeResponse(response, sessionId)),
+      catchError((error: unknown) => throwError(() => this.toRequestError(error))),
+    );
+  }
+
+  private normalizeResponse(
+    response: CatalogoChatResponse,
+    expectedSessionId: string,
+  ): CatalogoChatResponse {
+    if (!response || typeof response.respuesta !== 'string' || !response.respuesta.trim()) {
+      throw new CatalogoChatRequestError(
+        'El asistente devolvió una respuesta inválida.',
+        true,
+        502,
+        'CHAT.ERROR.INVALID_RESPONSE',
+      );
+    }
+    if (response.session_id !== expectedSessionId) {
+      throw new CatalogoChatRequestError(
+        'No fue posible validar la sesión de la conversación.',
+        true,
+        502,
+        'CHAT.ERROR.SESSION',
+      );
+    }
+
+    return {
+      respuesta: response.respuesta.trim(),
+      session_id: response.session_id,
+      fuentes: this.normalizeSources(response.fuentes),
+      request_id: response.request_id,
+    };
+  }
+
+  private normalizeSources(sources: CatalogoChatSource[]): CatalogoChatSource[] {
+    if (!Array.isArray(sources)) {
+      return [];
+    }
+
+    return sources.filter((source) => {
+      if (
+        !source
+        || typeof source.titulo !== 'string'
+        || !source.titulo.trim()
+        || typeof source.url !== 'string'
+      ) {
+        return false;
+      }
+      try {
+        const parsedUrl = new URL(source.url);
+        const hostname = parsedUrl.hostname.toLowerCase().replace(/\.$/, '');
+        return parsedUrl.protocol === 'https:'
+          && !parsedUrl.username
+          && !parsedUrl.password
+          && (!parsedUrl.port || parsedUrl.port === '443')
+          && environment.chatSourceAllowedHosts.some((allowedHost) =>
+            hostname === allowedHost || hostname.endsWith(`.${allowedHost}`));
+      } catch {
+        return false;
+      }
+    }).map((source) => ({
+      titulo: source.titulo.trim(),
+      url: source.url,
+    }));
+  }
+
+  private toRequestError(error: unknown): CatalogoChatRequestError {
+    if (error instanceof CatalogoChatRequestError) {
+      return error;
+    }
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return new CatalogoChatRequestError(
+        'El asistente tardó demasiado en responder. Puedes intentarlo nuevamente.',
+        true,
+        503,
+        'CHAT.ERROR.TIMEOUT',
+      );
+    }
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 429) {
+        return new CatalogoChatRequestError(
+          'Has realizado muchas consultas. Espera un momento antes de continuar.',
+          true,
+          429,
+          'CHAT.ERROR.RATE_LIMIT',
+        );
+      }
+      if (error.status === 400) {
+        return new CatalogoChatRequestError(
+          'No fue posible enviar el mensaje. Revisa su contenido.',
+          false,
+          400,
+          'CHAT.ERROR.INVALID_REQUEST',
+        );
+      }
+      if (error.status === 0) {
+        return new CatalogoChatRequestError(
+          'No hay conexión con el asistente. El catálogo sigue disponible.',
+          true,
+          0,
+          'CHAT.ERROR.CONNECTION',
+        );
+      }
+      return new CatalogoChatRequestError(
+        'El asistente no está disponible temporalmente. El catálogo sigue funcionando.',
+        true,
+        error.status,
+        'CHAT.ERROR.UNAVAILABLE',
+      );
+    }
+    return new CatalogoChatRequestError(
+      'El asistente no está disponible temporalmente. El catálogo sigue funcionando.',
+      true,
+      500,
+      'CHAT.ERROR.UNAVAILABLE',
+    );
+  }
+}
