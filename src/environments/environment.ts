@@ -1,9 +1,23 @@
 export const environment = {
     production: false,
     apiUrl: "http://localhost:4200/",
-    TOKEN: {
-        CLIENTE_ID: 'e36v1MPQk2jbz9KM4SmKhk8Cyw0a',
-        RESPONSE_TYPE: 'id_token token',
-        REDIRECT_URL: 'http://localhost:4200/',
+    chatApiUrl: '/api/v1/catalogo/chat',
+    chatTimeoutMs: 95000,
+    chatSourceAllowedHosts: ['udistrital.edu.co', 'portaloas.udistrital.edu.co'],
+    chatAuth: {
+        required: false,
+        authority: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/token',
+        discoveryUrl: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/oidcdiscovery/.well-known/openid-configuration',
+        authorizationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/authorize',
+        tokenEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/token',
+        userInfoEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/userinfo',
+        jwksUri: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/jwks',
+        endSessionEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oidc/logout',
+        revocationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/revoke',
+        clientId: 'e36v1MPQk2jbz9KM4SmKhk8Cyw0a',
+        scope: 'openid email role documento',
+        responseType: 'id_token token' as const,
+        redirectUrl: 'http://localhost:4200/',
+        postLogoutRedirectUri: 'http://localhost:4200/',
     },
 };

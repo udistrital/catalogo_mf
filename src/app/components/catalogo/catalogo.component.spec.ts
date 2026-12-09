@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { CatalogoComponent } from './catalogo.component';
 
@@ -8,7 +9,8 @@ describe('CatalogoComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CatalogoComponent]
+      imports: [CatalogoComponent],
+      providers: [provideTranslateService({ fallbackLang: 'es' })]
     })
     .compileComponents();
 
