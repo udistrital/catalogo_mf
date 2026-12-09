@@ -13,26 +13,22 @@ SPA pública del **Catálogo de Aplicativos** de OATI. Presenta los sistemas ins
 
 `https://pruebasverificacion.portaloas.udistrital.edu.co/#/login` pertenece a la aplicación de Verificación y no es una ruta de este repositorio.
 
-## Chat del catálogo
+## Asistente OATI autenticado
 
-El componente standalone `src/app/components/catalogo-chat/` se monta en `AppComponent`, por lo que aparece sobre el catálogo sin cambiar la ruta ni reemplazar tarjetas, enlaces o traducciones.
+`src/app/components/catalogo-chat/` se monta dentro de `AppComponent`: el catálogo, sus tarjetas y enlaces siguen siendo públicos. La autenticación se solicita únicamente al abrir el asistente.
 
-Incluye:
+- Anónimo: bienvenida y botón **Iniciar sesión institucional**; no existen compositor ni POST de chat.
+- Autenticado: conversación, nueva sesión, logout, mensajes y fuentes autorizadas.
+- 401: limpia el hilo y solicita autenticación nueva; 403: informa permiso insuficiente sin cerrar el catálogo.
+- Historial y tokens en memoria. `sessionStorage` conserva solo estado, nonce y, para Code Flow, el verificador PKCE necesario para completar el redirect, además del UUID del hilo autenticado.
+- No se usan `localStorage`, `client_secret` ni ID token para llamar al API. El modo local temporal usa implicit flow porque así está registrado el cliente de desarrollo de `verificacion_cliente`; pruebas y producción no lo habilitan.
+- El interceptor compara origen y ruta exactos: nunca añade Bearer a tarjetas ni a otros endpoints.
 
-- panel flotante responsive y operable por teclado;
-- bienvenida descriptiva que orienta cómo formular la consulta, sin preguntas predeterminadas ni acciones rápidas;
-- interfaz disponible en español e inglés mediante `ngx-translate`;
-- texto plano, sin ejecutar HTML ni Markdown de Flowise;
-- fuentes HTTPS con `noopener noreferrer`;
-- espera, errores controlados y reintento;
-- conversación nueva y aislamiento por UUID v4 anónimo;
-- historial solo en memoria y únicamente el UUID en `sessionStorage`;
-- soporte para Enter, Shift+Enter, Escape y `prefers-reduced-motion`.
-
-El navegador llama exclusivamente a:
+Contrato del único endpoint de chat:
 
 ```http
-POST /api/v1/public/catalogo/chat
+POST /api/v1/catalogo/chat
+Authorization: Bearer <access_token-del-usuario>
 Content-Type: application/json
 
 {
@@ -41,40 +37,76 @@ Content-Type: application/json
 }
 ```
 
-Respuesta:
+El `session_id` identifica el hilo, no al usuario. Flask combina la identidad validada y ese UUID mediante HMAC antes de entregarlo a Flowise, por lo que dos usuarios que envíen el mismo UUID obtienen sesiones distintas.
 
-```json
-{
-  "respuesta": "Texto normalizado por el proxy.",
-  "session_id": "mismo-uuid-v4",
-  "fuentes": [
-    {
-      "titulo": "Fuente institucional autorizada",
-      "url": "https://dominio-institucional-autorizado/ruta"
-    }
-  ],
-  "request_id": "uuid-de-diagnostico"
-}
-```
+## Flujos OIDC implementados
 
-Los archivos `src/environments/environment*.ts` contienen únicamente la ruta pública relativa y el timeout del cliente. No deben contener `FLOWISE_API_KEY`, `FLOWISE_FLOW_ID`, la URL interna de Flowise ni credenciales.
-
-## API unificada y proxy seguro
-
-El chat está registrado junto con las rutas RAG en la única aplicación Flask levantada por `gestor_vectorial_conocimiento_v2/api.py`.
+La configuración objetivo para pruebas y producción usa `angular-auth-oidc-client` con Authorization Code + PKCE S256:
 
 ```text
-catalogo_mf :4200 -> /api/v1/public/catalogo/chat -> api:app :8081
-                                                   -> Flowise :3000
-                                                       -> Agentflow autorizado
-                                                           -> API RAG :8081
+Catálogo público
+  -> abre Asistente OATI
+  -> WSO2 /oauth2/authorize (code, state, nonce, code_challenge S256)
+  <- callback registrado con code y state
+  -> WSO2 /oauth2/token (code + code_verifier, sin client_secret)
+  <- access token en memoria
+  -> WSO2 APIM: POST /api/v1/catalogo/chat + Bearer
+  -> api.py:8081 -> Flowise autorizado -> RAG
 ```
 
-En producción, el proxy inverso debe publicar exclusivamente la ruta de chat y otras rutas expresamente aprobadas. Compartir proceso Flask no autoriza exponer rutas RAG, ingesta, crawling, Swagger, PostgreSQL, Ollama ni el panel de Flowise.
+El discovery verificado es:
 
-## Desarrollo local
+```text
+https://autenticacion.portaloas.udistrital.edu.co/oauth2/oidcdiscovery/.well-known/openid-configuration
+```
 
-Seleccionar Node 20:
+Publica `authorization_code`, PKCE `S256`, token, JWKS y logout. El issuer anunciado es exactamente `https://autenticacion.portaloas.udistrital.edu.co/oauth2/token`; no debe sustituirse por otro valor supuesto.
+
+`environment.ts`, utilizado por `npm start`, habilita temporalmente el cliente local documentado por `udistrital/verificacion_cliente`: `responseType: 'id_token token'`, redirect `http://localhost:4200/` y scopes `openid email role documento`. Los entornos de pruebas y producción conservan `clientId` vacío y `responseType: 'code'` hasta recibir un cliente propio PKCE.
+
+Para la presentación local, `environment.ts` conserva esa configuración pero usa `chatAuth.required: false`: el compositor se muestra directamente y el interceptor no adjunta Bearer. Para reactivar el login basta cambiarlo a `true`; no se eliminó el flujo OIDC. Pruebas y producción ya permanecen en `true`.
+
+Una recarga posterior al callback pierde los tokens en memoria y exige login nuevo. No hay renovación silenciosa. El implicit flow es una excepción local para demostración y no debe desplegarse.
+
+## Referencia OIKOS observada
+
+El ZIP `oikos_root_mf` y el repositorio público `udistrital/core_mf_cliente` cumplen funciones distintas:
+
+```text
+oikos_root_mf
+  -> environment.TOKEN (authorize, Client ID, scope, callbacks)
+  -> microfrontend-layout monta @udistrital/core-mf
+  -> root config entrega environment al microfrontend
+
+core_mf_cliente
+  -> muestra login y procesa autenticación
+  -> usa RESPONSE_TYPE="id_token token" (implicit flow)
+  -> persiste tokens en localStorage y consulta autenticacion_mid
+```
+
+El ZIP de OIKOS no contiene el procesamiento detallado del login. El Client ID temporal no se tomó de OIKOS sino del entorno local público de `verificacion_cliente`, y solo está en `environment.ts`. El objetivo de despliegue sigue siendo reemplazar el flujo legado por Code + PKCE con un cliente propio.
+
+## Registro requerido en WSO2 y APIM
+
+Solicitar al administrador, sin inventar valores:
+
+1. Cliente OAuth/OIDC **público SPA**, propio del catálogo, sin secreto y con `authorization_code` + PKCE S256 obligatorio; deshabilitar implicit flow.
+2. Redirect URIs exactos: `http://localhost:4200/`, pruebas y producción; registrar también los post-logout redirects exactos.
+3. CORS del token endpoint para los tres orígenes del catálogo.
+4. Scope de APIM para `POST /api/v1/catalogo/chat`, roles/grupos autorizados, audience real y formato del access token.
+5. Si el access token es JWT: confirmar firma RS256, issuer, JWKS, `aud`, claim de scopes e identidad estable. Si es opaco: definir cabeceras firmes de APIM y CIDR privado del gateway para el modo `trusted_gateway` del backend.
+6. API de APIM que exponga solo la ruta del chat, rechace token ausente, inválido, expirado o sin scope, aplique cuotas por usuario y no permita bypass público hacia Flask.
+7. Logout OIDC y parámetros soportados por la versión desplegada.
+
+## API unificada y operación local
+
+```text
+catalogo_mf :4200 -> WSO2 APIM -> /api/v1/catalogo/chat -> api.py :8081
+                                                            -> Flowise :3000
+                                                                -> RAG existente
+```
+
+En local, `proxy.conf.json` lleva `/api/v1/catalogo` a `http://127.0.0.1:8081`. Arranque Angular con Node 20:
 
 ```bash
 source "$HOME/.nvm/nvm.sh"
@@ -83,30 +115,22 @@ npm install
 npm start
 ```
 
-`angular.json` carga `proxy.conf.json` con `npm start` y envía la ruta pública a `http://127.0.0.1:8081`. Esa dirección solo pertenece al servidor de desarrollo y no se incluye en los assets compilados.
-
-En otra terminal, iniciar la única API Python desde `gestor_vectorial_conocimiento_v2`. Con `ENV=dev`, `api.py` carga `.env.local` sin sobreescribir variables del proceso:
+En otra terminal, desde `gestor_vectorial_conocimiento_v2`:
 
 ```bash
 source .venv/bin/activate
 python api.py
 ```
 
-Flowise, Ollama y PostgreSQL continúan como servicios independientes. No es necesario ejecutar `public_api:app` ni usar el puerto 8082.
+Ese es el único proceso Flask. No ejecutar `public_api.py`, no iniciar `public_api:app` y no usar un segundo puerto. Flowise, Ollama y PostgreSQL siguen siendo servicios separados y privados.
 
-## Selección del Agentflow
+## Flowise y fuentes
 
-Antes de habilitar el BFF:
-
-1. Seleccionar un Agentflow V2 dedicado al catálogo, no un chatbot interno de soporte.
-2. Revisar el nodo `Start`: usar `FLOWISE_INPUT_MODE=question` para Chat Input o `form` y `FLOWISE_FORM_FIELD` para Form Input.
-3. Confirmar que el Custom Tool solo consulta conocimiento público autorizado del catálogo.
-4. Verificar mediante Prediction API los campos `text`, `sourceDocuments` y la continuidad con `overrideConfig.sessionId`.
-5. Configurar `FLOWISE_FLOW_ID` y `FLOWISE_API_KEY` únicamente en secretos del servidor.
-6. Configurar `CATALOGO_SOURCE_ALLOWED_HOSTS`; si está vacío, el proxy no publica enlaces.
-7. Habilitar `CATALOGO_CHAT_ENABLED=true` solo después de validar cobertura y respuestas fuera de alcance.
-
-La instancia local inspeccionada reporta Flowise `3.1.2`. La Prediction API configurada respondió 200 con `text` usando `question`, `streaming: false` y `overrideConfig.sessionId`; también devolvió datos internos de ejecución que el BFF no publica. No devolvió `sourceDocuments`, por lo que no se fabrican fuentes. La aprobación del contenido y fuentes del Agentflow sigue siendo un requisito antes de exponerlo anónimamente en producción.
+- Usar un Agentflow V2 dedicado al catálogo y conocimiento permitido; un login válido no autoriza fuentes internas.
+- Mantener `FLOWISE_FLOW_ID`, `FLOWISE_API_KEY`, URLs internas y credenciales solo en Python/secret manager.
+- Para Chat Input usar `FLOWISE_INPUT_MODE=question`; para Form Input, `form` y el nombre exacto en `FLOWISE_FORM_FIELD`.
+- Permitir únicamente `overrideConfig.sessionId`; el navegador no puede elegir flow, host, herramientas ni overrides.
+- Configurar `CATALOGO_SOURCE_ALLOWED_HOSTS`; si está vacío, el API no publica enlaces.
 
 ## Build y pruebas
 
@@ -118,13 +142,15 @@ npm run build:prod
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-El proyecto no tiene un target de lint configurado en `angular.json`.
+El proyecto no tiene script ni target de lint en `package.json`/`angular.json`.
+
+Las pruebas cubren gate anónimo, callback válido/fallido, recarga sin tokens, almacenamiento de estado, logout, expiración, 401/403, Bearer exclusivo del chat, i18n, XSS/fuentes y continuidad de sesión. El modo local permite demostrar WSO2 directamente; el E2E objetivo con WSO2/APIM y PKCE sigue pendiente del registro propio, audience y scope descritos arriba.
 
 ## Despliegue y seguridad
 
-- Enrutar `/api/v1/public/catalogo/chat` a `api:app` en el mismo origen del catálogo sin publicar las rutas internas de esa aplicación.
-- Mantener HTTPS desde el visitante hasta el gateway y red privada entre BFF, Flowise, API RAG, PostgreSQL y Ollama.
-- Usar `connect-src 'self'` para el chat en CSP. El proyecto conserva imports externos de iconos de Material que deben considerarse en `style-src` o migrarse por separado.
-- No registrar conversaciones completas, claves, prompts ni respuestas de herramientas.
-- Verificar que `dist/` no contenga claves, IDs privados, `localhost:3000` ni `/api/v1/prediction/`.
-- Complementar los límites por worker del BFF con rate limiting distribuido en gateway/WAF.
+- Mantener HTTPS y red privada entre APIM, Flask, Flowise, Ollama y PostgreSQL.
+- Impedir acceso público directo a `api.py`; CORS no sustituye firewall, ingress ni autenticación.
+- No exponer rutas RAG, ingesta, crawling, Swagger, Flowise, BD u Ollama por el API público.
+- No registrar tokens, conversaciones completas, prompts, claves ni respuestas internas de herramientas.
+- Verificar que `dist/` no contenga secretos, Client IDs ajenos, `localhost:3000` ni `/api/v1/prediction/`.
+- Aplicar cuotas distribuidas en APIM/WAF además de los límites defensivos por proceso de Flask.

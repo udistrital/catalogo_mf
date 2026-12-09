@@ -117,6 +117,22 @@ export class CatalogoChatService {
       );
     }
     if (error instanceof HttpErrorResponse) {
+      if (error.status === 401) {
+        return new CatalogoChatRequestError(
+          'Tu sesión institucional expiró. Inicia sesión nuevamente.',
+          false,
+          401,
+          'CHAT.ERROR.UNAUTHORIZED',
+        );
+      }
+      if (error.status === 403) {
+        return new CatalogoChatRequestError(
+          'Tu cuenta no tiene permiso para usar este asistente.',
+          false,
+          403,
+          'CHAT.ERROR.FORBIDDEN',
+        );
+      }
       if (error.status === 429) {
         return new CatalogoChatRequestError(
           'Has realizado muchas consultas. Espera un momento antes de continuar.',

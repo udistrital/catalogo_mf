@@ -4,6 +4,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import {
+  ChatAuthService,
+  ChatAuthState,
+} from '../../auth/chat-auth.service';
+import {
   CatalogoChatRequestError,
   CatalogoChatService,
   CatalogoChatSource,
@@ -28,6 +32,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   @ViewChild('messageInput') private messageInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('toggleButton') private toggleButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('loginButton') private loginButton?: ElementRef<HTMLButtonElement>;
 
   readonly maxMessageLength = 1000;
 
@@ -39,26 +44,64 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   errorNotice = '';
   errorNoticeKey = '';
   canRetry = false;
+  authState: ChatAuthState = { status: 'initializing', errorKey: '' };
 
   private messageSequence = 0;
   private sessionId = '';
   private failedMessage = '';
   private shouldStickToBottom = true;
   private requestSubscription?: Subscription;
+  private authSubscription?: Subscription;
+  private previousAuthStatus = '';
 
-  constructor(private readonly chatService: CatalogoChatService) {}
+  constructor(
+    private readonly chatService: CatalogoChatService,
+    readonly auth: ChatAuthService,
+  ) {}
+
+  get isAuthenticated(): boolean {
+    return this.authState.status === 'authenticated';
+  }
+
+  get isAuthBusy(): boolean {
+    return ['initializing', 'authenticating'].includes(this.authState.status);
+  }
 
   ngOnInit(): void {
-    this.startSession(false);
+    this.authSubscription = this.auth.state$.subscribe((state) => {
+      this.authState = state;
+      if (
+        state.status === 'authenticated'
+        && this.previousAuthStatus !== 'authenticated'
+      ) {
+        this.startSession(true);
+        if (this.auth.consumeResumeChat()) {
+          this.isOpen = true;
+        }
+        window.setTimeout(() => this.focusInput());
+      } else if (state.status !== 'authenticated') {
+        this.clearConversation();
+        if (
+          ['anonymous', 'error', 'expired', 'misconfigured'].includes(state.status)
+          && this.auth.consumeResumeChat()
+        ) {
+          this.isOpen = true;
+          window.setTimeout(() => this.focusPrimaryAction());
+        }
+      }
+      this.previousAuthStatus = state.status;
+    });
+    void this.auth.initialize();
   }
 
   ngOnDestroy(): void {
     this.requestSubscription?.unsubscribe();
+    this.authSubscription?.unsubscribe();
   }
 
   openChat(): void {
     this.isOpen = true;
-    window.setTimeout(() => this.focusInput());
+    window.setTimeout(() => this.focusPrimaryAction());
   }
 
   closeChat(): void {
@@ -106,10 +149,21 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   }
 
   newConversation(): void {
+    if (!this.isAuthenticated) {
+      return;
+    }
     this.requestSubscription?.unsubscribe();
     this.isSending = false;
     this.startSession(true);
     window.setTimeout(() => this.focusInput());
+  }
+
+  login(): void {
+    this.auth.login();
+  }
+
+  logout(): void {
+    this.auth.logout();
   }
 
   sourceDomain(url: string): string {
@@ -127,6 +181,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
       || cleanMessage.length > this.maxMessageLength
       || this.isSending
       || !this.sessionReady
+      || !this.isAuthenticated
     ) {
       return;
     }
@@ -200,6 +255,25 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     }
   }
 
+  private clearConversation(): void {
+    this.requestSubscription?.unsubscribe();
+    this.requestSubscription = undefined;
+    this.isSending = false;
+    this.sessionReady = false;
+    this.sessionId = '';
+    this.message = '';
+    this.messages = [];
+    this.errorNotice = '';
+    this.errorNoticeKey = '';
+    this.canRetry = false;
+    this.failedMessage = '';
+    try {
+      window.sessionStorage.removeItem(CatalogoChatComponent.sessionStorageKey);
+    } catch {
+      // No hay estado de conversación persistente que limpiar.
+    }
+  }
+
   private generateSessionId(): string {
     if (!window.crypto?.getRandomValues) {
       throw new Error('Secure random generation is not available');
@@ -234,9 +308,17 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   }
 
   private focusInput(): void {
-    if (this.isOpen && !this.isSending) {
+    if (this.isOpen && this.isAuthenticated && !this.isSending) {
       this.messageInput?.nativeElement.focus();
     }
+  }
+
+  private focusPrimaryAction(): void {
+    if (this.isAuthenticated) {
+      this.focusInput();
+      return;
+    }
+    this.loginButton?.nativeElement.focus();
   }
 
   private resizeMessageInput(): void {

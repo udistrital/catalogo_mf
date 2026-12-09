@@ -198,7 +198,22 @@
     },
     "ACTION": {
       "NEW": "Nueva conversación",
+      "LOGOUT": "Cerrar sesión institucional",
       "CLOSE": "Cerrar asistente"
+    },
+    "AUTH": {
+      "TITLE": "Accede con tu cuenta institucional",
+      "EXPIRED_TITLE": "Tu sesión institucional finalizó",
+      "DESCRIPTION": "Para proteger el servicio y asociar cada conversación a su usuario, inicia sesión antes de consultar el asistente.",
+      "ASSURANCE": "La autenticación se realiza en el servicio institucional de la Universidad. El catálogo seguirá disponible aunque no inicies sesión.",
+      "LOGIN": "Iniciar sesión institucional",
+      "CONNECTING": "Conectando con autenticación...",
+      "CATALOG_PUBLIC": "El inicio de sesión se solicita únicamente para usar el Asistente OATI.",
+      "EXPIRED": "Tu sesión expiró. Inicia sesión nuevamente para continuar.",
+      "CALLBACK_ERROR": "No fue posible completar el inicio de sesión. Puedes intentarlo nuevamente sin afectar el catálogo.",
+      "LOGIN_ERROR": "No fue posible abrir el inicio de sesión institucional.",
+      "STORAGE_ERROR": "El navegador no permite preparar una autenticación segura en esta pestaña.",
+      "CONFIGURATION": "La autenticación del asistente aún no está habilitada para este entorno."
     },
     "WELCOME": {
       "TITLE": "¿En qué podemos orientarte?",
@@ -230,6 +245,8 @@
       "INVALID_RESPONSE": "El asistente devolvió una respuesta que no pudimos procesar.",
       "SESSION": "No fue posible validar la sesión de la conversación.",
       "SESSION_STORAGE": "Este navegador no permite crear una sesión segura para el chat.",
+      "UNAUTHORIZED": "Tu sesión institucional expiró. Inicia sesión nuevamente.",
+      "FORBIDDEN": "Tu cuenta no tiene permiso para usar este asistente.",
       "TIMEOUT": "La respuesta está tardando más de lo esperado. Inténtalo nuevamente.",
       "RATE_LIMIT": "Has realizado varias consultas. Espera un momento para continuar.",
       "INVALID_REQUEST": "No fue posible enviar el mensaje. Revisa su contenido.",

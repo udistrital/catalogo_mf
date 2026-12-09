@@ -1,12 +1,23 @@
 export const environment = {
     production: false,
     apiUrl: "https://pruebascatalogo.portaloas.udistrital.edu.co/",
-    chatApiUrl: '/api/v1/public/catalogo/chat',
+    chatApiUrl: '/api/v1/catalogo/chat',
     chatTimeoutMs: 95000,
     chatSourceAllowedHosts: ['udistrital.edu.co', 'portaloas.udistrital.edu.co'],
-    TOKEN: {
-        CLIENTE_ID: 'yvXIb7DEJXCCvTvpkBTyQJthBj8a',
-        RESPONSE_TYPE: 'id_token token',
-        REDIRECT_URL: 'https://pruebascatalogo.portaloas.udistrital.edu.co/',
+    chatAuth: {
+        required: true,
+        authority: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/token',
+        discoveryUrl: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/oidcdiscovery/.well-known/openid-configuration',
+        authorizationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/authorize',
+        tokenEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/token',
+        userInfoEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/userinfo',
+        jwksUri: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/jwks',
+        endSessionEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oidc/logout',
+        revocationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/revoke',
+        clientId: 'yvXIb7DEJXCCvTvpkBTyQJthBj8a',
+        scope: 'openid',
+        responseType: 'id_token token' as const,
+        redirectUrl: 'https://pruebascatalogo.portaloas.udistrital.edu.co/',
+        postLogoutRedirectUri: 'https://pruebascatalogo.portaloas.udistrital.edu.co/',
     },
 };

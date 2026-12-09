@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
+import { ChatAuthService, ChatAuthState } from '../../auth/chat-auth.service';
 import { CatalogoChatComponent } from './catalogo-chat.component';
 import { CatalogoChatRequestError, CatalogoChatService } from './catalogo-chat.service';
 
@@ -13,7 +14,22 @@ const translations = {
         TITLE: 'Asistente OATI',
         SUBTITLE: 'Te ayudamos a conocer nuestros sistemas',
       },
-      ACTION: { NEW: 'Nueva conversación', CLOSE: 'Cerrar asistente' },
+      ACTION: {
+        NEW: 'Nueva conversación',
+        LOGOUT: 'Cerrar sesión institucional',
+        CLOSE: 'Cerrar asistente',
+      },
+      AUTH: {
+        TITLE: 'Accede con tu cuenta institucional',
+        EXPIRED_TITLE: 'Tu sesión institucional finalizó',
+        DESCRIPTION: 'Inicia sesión antes de consultar el asistente.',
+        ASSURANCE: 'La autenticación se realiza en el servicio institucional.',
+        LOGIN: 'Iniciar sesión institucional',
+        CONNECTING: 'Conectando con autenticación...',
+        CATALOG_PUBLIC: 'El catálogo permanece público.',
+        EXPIRED: 'Tu sesión expiró.',
+        CONFIGURATION: 'La autenticación aún no está habilitada.',
+      },
       WELCOME: {
         TITLE: '¿En qué podemos orientarte?',
         INTRO: 'Consulta información sobre aplicativos y servicios institucionales.',
@@ -42,7 +58,22 @@ const translations = {
     CHAT: {
       LAUNCHER: { OPEN: 'Open the OATI systems assistant', LABEL: 'OATI Assistant' },
       HEADER: { TITLE: 'OATI Assistant', SUBTITLE: 'Discover our systems' },
-      ACTION: { NEW: 'New conversation', CLOSE: 'Close assistant' },
+      ACTION: {
+        NEW: 'New conversation',
+        LOGOUT: 'Sign out',
+        CLOSE: 'Close assistant',
+      },
+      AUTH: {
+        TITLE: 'Sign in with your institutional account',
+        EXPIRED_TITLE: 'Your institutional session has ended',
+        DESCRIPTION: 'Sign in before using the assistant.',
+        ASSURANCE: 'Authentication uses the institutional service.',
+        LOGIN: 'Institutional sign in',
+        CONNECTING: 'Connecting...',
+        CATALOG_PUBLIC: 'The catalog remains public.',
+        EXPIRED: 'Your session expired.',
+        CONFIGURATION: 'Authentication is not enabled.',
+      },
       WELCOME: {
         TITLE: 'How can we guide you?',
         INTRO: 'Ask about applications and institutional services.',
@@ -70,15 +101,33 @@ describe('CatalogoChatComponent', () => {
   let component: CatalogoChatComponent;
   let fixture: ComponentFixture<CatalogoChatComponent>;
   let chatService: jasmine.SpyObj<CatalogoChatService>;
+  let authService: jasmine.SpyObj<ChatAuthService>;
+  let authState: BehaviorSubject<ChatAuthState>;
   let translate: TranslateService;
 
   beforeEach(async () => {
     chatService = jasmine.createSpyObj<CatalogoChatService>('CatalogoChatService', ['sendMessage']);
+    authState = new BehaviorSubject<ChatAuthState>({
+      status: 'authenticated',
+      errorKey: '',
+    });
+    authService = jasmine.createSpyObj<ChatAuthService>(
+      'ChatAuthService',
+      ['initialize', 'consumeResumeChat', 'login', 'logout'],
+      {
+        state$: authState.asObservable(),
+        canLogin: true,
+        authenticationRequired: true,
+      },
+    );
+    authService.initialize.and.resolveTo();
+    authService.consumeResumeChat.and.returnValue(false);
     await TestBed.configureTestingModule({
       imports: [CatalogoChatComponent],
       providers: [
         provideTranslateService({ fallbackLang: 'es' }),
         { provide: CatalogoChatService, useValue: chatService },
+        { provide: ChatAuthService, useValue: authService },
       ],
     }).compileComponents();
 
@@ -92,11 +141,48 @@ describe('CatalogoChatComponent', () => {
     fixture.detectChanges();
   });
 
-  it('crea una sesión anónima segura', () => {
+  it('crea una sesión conversacional segura solo al estar autenticado', () => {
     expect(component).toBeTruthy();
     expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toMatch(
       /^[0-9a-f-]{36}$/i,
     );
+  });
+
+  it('mantiene el catálogo público pero bloquea compositor y POST al usuario anónimo', () => {
+    authState.next({ status: 'anonymous', errorKey: '' });
+    component.openChat();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.auth-gate')).not.toBeNull();
+    expect(element.querySelector('.auth-login-button')?.textContent).toContain(
+      'Iniciar sesión institucional',
+    );
+    expect(element.querySelector('textarea')).toBeNull();
+    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toBeNull();
+    expect(chatService.sendMessage).not.toHaveBeenCalled();
+
+    (element.querySelector('.auth-login-button') as HTMLButtonElement).click();
+    expect(authService.login).toHaveBeenCalledTimes(1);
+  });
+
+  it('limpia la conversación al expirar la sesión', () => {
+    const firstSession = crypto.randomUUID();
+    window.sessionStorage.setItem('catalogo_chat_session_id', firstSession);
+    component.messages = [{
+      id: 1,
+      role: 'user',
+      text: 'Consulta sensible',
+      sources: [],
+    }];
+    component.openChat();
+
+    authState.next({ status: 'expired', errorKey: 'CHAT.AUTH.EXPIRED' });
+    fixture.detectChanges();
+
+    expect(component.messages).toEqual([]);
+    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.auth-gate')).not.toBeNull();
   });
 
   it('presenta orientación descriptiva sin preguntas sugeridas ni acciones rápidas', () => {

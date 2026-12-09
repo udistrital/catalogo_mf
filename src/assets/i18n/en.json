@@ -198,7 +198,22 @@
     },
     "ACTION": {
       "NEW": "New conversation",
+      "LOGOUT": "Sign out of institutional session",
       "CLOSE": "Close assistant"
+    },
+    "AUTH": {
+      "TITLE": "Sign in with your institutional account",
+      "EXPIRED_TITLE": "Your institutional session has ended",
+      "DESCRIPTION": "Sign in before using the assistant so the service can protect access and associate each conversation with its user.",
+      "ASSURANCE": "Authentication takes place through the University's institutional service. The catalog remains available if you do not sign in.",
+      "LOGIN": "Institutional sign in",
+      "CONNECTING": "Connecting to authentication...",
+      "CATALOG_PUBLIC": "Sign-in is required only to use the OATI Assistant.",
+      "EXPIRED": "Your session expired. Sign in again to continue.",
+      "CALLBACK_ERROR": "We could not complete sign-in. You can try again without affecting the catalog.",
+      "LOGIN_ERROR": "We could not open institutional sign-in.",
+      "STORAGE_ERROR": "This browser cannot prepare secure authentication in this tab.",
+      "CONFIGURATION": "Assistant authentication is not enabled for this environment yet."
     },
     "WELCOME": {
       "TITLE": "How can we guide you?",
@@ -230,6 +245,8 @@
       "INVALID_RESPONSE": "The assistant returned a response we could not process.",
       "SESSION": "We could not validate this conversation session.",
       "SESSION_STORAGE": "This browser cannot create a secure chat session.",
+      "UNAUTHORIZED": "Your institutional session expired. Sign in again.",
+      "FORBIDDEN": "Your account does not have permission to use this assistant.",
       "TIMEOUT": "The response is taking longer than expected. Please try again.",
       "RATE_LIMIT": "You have made several requests. Please wait a moment to continue.",
       "INVALID_REQUEST": "We could not send this message. Please review its content.",

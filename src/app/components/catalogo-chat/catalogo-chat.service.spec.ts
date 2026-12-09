@@ -61,4 +61,30 @@ describe('CatalogoChatService', () => {
     expect(receivedError?.status).toBe(429);
     expect(receivedError?.retryable).toBeTrue();
   });
+
+  it('distingue sesión expirada de permiso insuficiente', () => {
+    const errors: CatalogoChatRequestError[] = [];
+    service.sendMessage('Hola', sessionId).subscribe({
+      error: (error: CatalogoChatRequestError) => errors.push(error),
+    });
+    httpMock.expectOne(environment.chatApiUrl).flush(
+      {},
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    service.sendMessage('Hola', sessionId).subscribe({
+      error: (error: CatalogoChatRequestError) => errors.push(error),
+    });
+    httpMock.expectOne(environment.chatApiUrl).flush(
+      {},
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(errors.map((error) => error.status)).toEqual([401, 403]);
+    expect(errors.map((error) => error.retryable)).toEqual([false, false]);
+    expect(errors.map((error) => error.translationKey)).toEqual([
+      'CHAT.ERROR.UNAUTHORIZED',
+      'CHAT.ERROR.FORBIDDEN',
+    ]);
+  });
 });
