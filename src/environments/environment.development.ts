@@ -5,7 +5,7 @@ export const environment = {
     chatTimeoutMs: 95000,
     chatSourceAllowedHosts: ['udistrital.edu.co', 'portaloas.udistrital.edu.co'],
     chatAuth: {
-        required: true,
+        required: false,
         authority: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/token',
         discoveryUrl: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/oidcdiscovery/.well-known/openid-configuration',
         authorizationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/authorize',
