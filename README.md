@@ -13,9 +13,9 @@ SPA pública del **Catálogo de Aplicativos** de OATI. Presenta los sistemas ins
 
 `https://pruebasverificacion.portaloas.udistrital.edu.co/#/login` pertenece a la aplicación de Verificación y no es una ruta de este repositorio.
 
-## Asistente OATI autenticado
+## Asistente OATI
 
-`src/app/components/catalogo-chat/` se monta dentro de `AppComponent`: el catálogo, sus tarjetas y enlaces siguen siendo públicos. La autenticación se solicita únicamente al abrir el asistente.
+`src/app/components/catalogo-chat/` se monta dentro de `AppComponent`: el catálogo, sus tarjetas y enlaces siguen siendo públicos. El flujo OIDC se conserva, pero el login está deshabilitado en local y pruebas mediante `chatAuth.required: false`; producción conserva `true`.
 
 - Anónimo: bienvenida y botón **Iniciar sesión institucional**; no existen compositor ni POST de chat.
 - Autenticado: conversación, nueva sesión, logout, mensajes y fuentes autorizadas.
@@ -64,7 +64,7 @@ Publica `authorization_code`, PKCE `S256`, token, JWKS y logout. El issuer anunc
 
 `environment.ts`, utilizado por `npm start`, habilita temporalmente el cliente local documentado por `udistrital/verificacion_cliente`: `responseType: 'id_token token'`, redirect `http://localhost:4200/` y scopes `openid email role documento`. Los entornos de pruebas y producción conservan `clientId` vacío y `responseType: 'code'` hasta recibir un cliente propio PKCE.
 
-Para la presentación local, `environment.ts` conserva esa configuración pero usa `chatAuth.required: false`: el compositor se muestra directamente y el interceptor no adjunta Bearer. Para reactivar el login basta cambiarlo a `true`; no se eliminó el flujo OIDC. Pruebas y producción ya permanecen en `true`.
+`environment.ts` y `environment.development.ts` conservan esa configuración pero usan `chatAuth.required: false`: el compositor se muestra directamente y el interceptor no adjunta Bearer. Para reactivar el login basta cambiarlo a `true`; no se eliminó el flujo OIDC. Producción permanece en `true`.
 
 Una recarga posterior al callback pierde los tokens en memoria y exige login nuevo. No hay renovación silenciosa. El implicit flow es una excepción local para demostración y no debe desplegarse.
 
