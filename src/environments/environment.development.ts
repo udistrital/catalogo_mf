@@ -1,6 +1,6 @@
 export const environment = {
     production: false,
-    apiUrl: "https://pruebascatalogo.portaloas.udistrital.edu.co/",
+    apiUrl: "http://pruebasapi2.intranetoas.udistrital.edu.co/gestor_vectorial_conocimiento/",
     chatApiUrl: '/api/v1/catalogo/chat',
     chatTimeoutMs: 95000,
     chatSourceAllowedHosts: ['udistrital.edu.co', 'portaloas.udistrital.edu.co'],
