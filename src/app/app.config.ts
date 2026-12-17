@@ -2,28 +2,31 @@ import { ApplicationConfig } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
-import { provideRouter } from '@angular/router';
-import { APP_BASE_HREF } from '@angular/common';
 import {
   AbstractSecurityStorage,
   OidcSecurityService,
   provideAuth,
 } from 'angular-auth-oidc-client';
 
-import { environment } from '../environments/environment';
+import { CatalogoRuntimeConfig } from './config/catalogo-runtime.config';
+import {
+  buildCatalogoChatApiConfig,
+  CATALOGO_CHAT_API_CONFIG,
+} from './config/catalogo-chat-api.config';
 import {
   buildChatOidcConfig,
+  chatAuthFromEnvironment,
   CHAT_AUTH_CONFIG,
   CHAT_OIDC_SERVICE,
   isChatAuthConfigured,
 } from './auth/chat-auth.config';
 import { chatAuthInterceptor } from './auth/chat-auth.interceptor';
 import { ChatAuthStorageService } from './auth/chat-auth-storage.service';
-import { routes } from './app.routes';
 
-const chatAuthProviders = isChatAuthConfigured(environment.chatAuth)
-  ? [
-      provideAuth(buildChatOidcConfig(environment.chatAuth)),
+export function createAppConfig(runtime: CatalogoRuntimeConfig): ApplicationConfig {
+  const authConfig = chatAuthFromEnvironment(runtime);
+  const chatAuthProviders = isChatAuthConfigured(authConfig) ? [
+      provideAuth(buildChatOidcConfig(authConfig)),
       {
         provide: AbstractSecurityStorage,
         useClass: ChatAuthStorageService,
@@ -35,20 +38,23 @@ const chatAuthProviders = isChatAuthConfigured(environment.chatAuth)
     ]
   : [];
 
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideRouter(routes),
-    { provide: APP_BASE_HREF, useValue: '/' },
+  return { providers: [
     provideHttpClient(withInterceptors([chatAuthInterceptor])),
-    { provide: CHAT_AUTH_CONFIG, useValue: environment.chatAuth },
+    {
+      provide: CATALOGO_CHAT_API_CONFIG,
+      useValue: buildCatalogoChatApiConfig(runtime),
+    },
+    { provide: CHAT_AUTH_CONFIG, useValue: authConfig },
     ...chatAuthProviders,
     provideTranslateService({
       lang: 'es',
       fallbackLang: 'es',
       loader: provideTranslateHttpLoader({
-        prefix: 'assets/i18n/',
+        prefix: runtime.assetBaseUrl
+          ? new URL('assets/i18n/', runtime.assetBaseUrl).href
+          : 'assets/i18n/',
         suffix: '.json'
       })
     })
-  ]
-};
+  ] };
+}

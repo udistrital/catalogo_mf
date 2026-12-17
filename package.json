@@ -3,11 +3,11 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "build:prod": "ng build --configuration production",
-    "build:test": "ng build --configuration development",
-    "watch": "ng build --watch --configuration development",
+    "start": "ng run catalogo_mf:single-spa-serve",
+    "build": "ng run catalogo_mf:single-spa-build:production",
+    "build:local": "ng run catalogo_mf:single-spa-build:local",
+    "build:test": "ng run catalogo_mf:single-spa-build:development",
+    "build:prod": "ng run catalogo_mf:single-spa-build:production",
     "test": "ng test"
   },
   "private": true,
@@ -25,10 +25,13 @@
     "@ngx-translate/http-loader": "^17.0.0",
     "angular-auth-oidc-client": "^19.0.2",
     "rxjs": "~7.8.0",
+    "single-spa": "^6.0.3",
+    "single-spa-angular": "^9.2.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
+    "@angular-builders/custom-webpack": "^19.0.1",
     "@angular-devkit/build-angular": "^19.2.4",
     "@angular/cli": "^19.2.4",
     "@angular/compiler-cli": "^19.2.0",
@@ -39,6 +42,8 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "playwright-core": "^1.66.0",
+    "style-loader": "^3.3.4",
     "typescript": "~5.7.2"
   }
 }

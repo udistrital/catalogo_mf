@@ -6,25 +6,26 @@ import {
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 
-import { environment } from '../../environments/environment';
+import {
+  CATALOGO_CHAT_API_CONFIG,
+  isCatalogoChatApiRequest,
+} from '../config/catalogo-chat-api.config';
 import { ChatAuthService } from './chat-auth.service';
 
 export function chatAuthInterceptor(
   request: HttpRequest<unknown>,
   next: HttpHandlerFn,
 ) {
-  if (!isChatRequest(request.url)) {
+  const apiConfig = inject(CATALOGO_CHAT_API_CONFIG);
+  if (!isCatalogoChatApiRequest(request.url, apiConfig)) {
     return next(request);
   }
 
   const auth = inject(ChatAuthService);
-  if (!auth.authenticationRequired) {
-    return next(request);
-  }
-
   return auth.getAccessToken().pipe(
     switchMap((accessToken) => {
-      if (!accessToken) {
+      const token = typeof accessToken === 'string' ? accessToken.trim() : '';
+      if (!token || token === 'null' || token === 'undefined') {
         return throwError(() => new HttpErrorResponse({
           status: 401,
           statusText: 'Unauthorized',
@@ -33,7 +34,7 @@ export function chatAuthInterceptor(
       }
 
       return next(request.clone({
-        setHeaders: { Authorization: `Bearer ${accessToken}` },
+        setHeaders: { Authorization: `Bearer ${token}` },
       }));
     }),
     catchError((error: unknown) => {
@@ -47,16 +48,4 @@ export function chatAuthInterceptor(
       return throwError(() => error);
     }),
   );
-}
-
-export function isChatRequest(requestUrl: string): boolean {
-  try {
-    const currentOrigin = window.location.origin;
-    const request = new URL(requestUrl, currentOrigin);
-    const chatEndpoint = new URL(environment.chatApiUrl, currentOrigin);
-    return request.origin === chatEndpoint.origin
-      && request.pathname === chatEndpoint.pathname;
-  } catch {
-    return false;
-  }
 }

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { AbstractSecurityStorage, OidcSecurityService } from 'angular-auth-oidc-client';
 import { of, throwError } from 'rxjs';
 
 import {
@@ -22,7 +22,7 @@ describe('ChatAuthService', () => {
     revocationEndpoint: 'https://issuer.example/oauth2/revoke',
     clientId: 'catalogo-test-client',
     scope: 'openid catalogo.chat',
-    responseType: 'code',
+    responseType: 'id_token token',
     redirectUrl: 'http://localhost:4200/',
     postLogoutRedirectUri: 'http://localhost:4200/',
   };
@@ -43,11 +43,14 @@ describe('ChatAuthService', () => {
         ChatAuthService,
         { provide: CHAT_AUTH_CONFIG, useValue: configuredAuth },
         { provide: CHAT_OIDC_SERVICE, useValue: oidc },
+        { provide: AbstractSecurityStorage, useValue: {
+          read: () => JSON.stringify({ access_token_expires_at: Date.now() + 60000 }),
+        } },
       ],
     });
   });
 
-  it('acepta un callback Code + PKCE únicamente cuando recibe access token', async () => {
+  it('acepta un callback implícito únicamente cuando recibe access token', async () => {
     oidc.checkAuth.and.returnValue(of({
       isAuthenticated: true,
       accessToken: 'user-access-token',
@@ -83,6 +86,48 @@ describe('ChatAuthService', () => {
     expect(service.snapshot.status).toBe('anonymous');
   });
 
+  it('cierra automáticamente una sesión cuyo access token ya expiró', async () => {
+    TestBed.overrideProvider(AbstractSecurityStorage, {
+      useValue: { read: () => JSON.stringify({ access_token_expires_at: Date.now() - 1000 }) },
+    });
+    oidc.checkAuth.and.returnValue(of({
+      isAuthenticated: true,
+      accessToken: 'expired-synthetic-token',
+      idToken: 'id-token',
+      userData: null,
+    }));
+    const service = TestBed.inject(ChatAuthService);
+
+    await service.initialize();
+
+    expect(service.snapshot.status).toBe('expired');
+    expect(oidc.logoffLocal).toHaveBeenCalledWith('catalogo-chat');
+  });
+
+  it('limpia los tokens del fragmento al terminar el callback implícito', async () => {
+    const previousUrl = window.location.href;
+    const redirectUrl = `${window.location.origin}/`;
+    TestBed.overrideProvider(CHAT_AUTH_CONFIG, {
+      useValue: { ...configuredAuth, redirectUrl },
+    });
+    oidc.checkAuth.and.returnValue(of({
+      isAuthenticated: true,
+      accessToken: 'user-access-token',
+      idToken: 'user-id-token',
+      userData: null,
+    }));
+    try {
+      window.history.replaceState(null, '', '#access_token=user-access-token&id_token=user-id-token&state=test');
+      const service = TestBed.inject(ChatAuthService);
+      await service.initialize();
+      expect(oidc.checkAuth).toHaveBeenCalled();
+      expect(service.snapshot.status).toBe('authenticated');
+      expect(window.location.hash).toBe('');
+    } finally {
+      window.history.replaceState(null, '', previousUrl);
+    }
+  });
+
   it('expone un error controlado cuando WSO2 cancela o falla el callback', async () => {
     oidc.checkAuth.and.returnValue(throwError(() => new Error('callback failed')));
     const service = TestBed.inject(ChatAuthService);
@@ -114,5 +159,19 @@ describe('ChatAuthService', () => {
 
     expect(service.snapshot.status).toBe('anonymous');
     expect(oidc.logoff).toHaveBeenCalledWith('catalogo-chat');
+  });
+
+  it('bloquea un cliente sin ID sin pedir token de aplicación', async () => {
+    TestBed.overrideProvider(CHAT_AUTH_CONFIG, {
+      useValue: { ...configuredAuth, clientId: '' },
+    });
+    const fetchSpy = spyOn(window, 'fetch');
+    const service = TestBed.inject(ChatAuthService);
+    await service.initialize();
+    service.login();
+    expect(service.snapshot.status).toBe('misconfigured');
+    expect(service.canLogin).toBeFalse();
+    expect(oidc.authorize).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

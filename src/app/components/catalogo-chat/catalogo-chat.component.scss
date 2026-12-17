@@ -1099,3 +1099,44 @@ summary:focus-visible {
     display: none;
   }
 }
+
+// The root owns the header/footer; this microclient fills the entire space between them.
+:host { display: block; width: 100%; height: 100%; min-height: 0; }
+.chat-panel {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: calc(100dvh - 158px);
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+  background: #f5f8fc;
+}
+.chat-header { min-height: 76px; padding-inline: clamp(18px, 4vw, 56px); }
+.chat-header {
+  background: #edf3f8;
+  color: #09385f;
+  border-bottom: 1px solid #d9e4ee;
+  &::after { display: none; }
+}
+.chat-header .header-copy p { color: #566e82; }
+.chat-header .icon-button { color: #17476c; }
+.oati-avatar-header { background: #fff; box-shadow: none; border: 1px solid #c9d9e7; }
+.chat-messages { padding-inline: clamp(16px, 5vw, 80px); }
+.auth-gate {
+  width: min(calc(100% - 32px), 650px);
+  flex: 0 1 auto;
+  min-height: min(490px, calc(100dvh - 265px));
+  margin: auto;
+  border: 1px solid #dce6ee;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 34px rgba(14, 49, 78, .07);
+}
+.welcome-state { max-width: 780px; margin-inline: auto; }
+.chat-composer { padding-inline: clamp(16px, 5vw, 80px); }
+@media (max-width: 600px) { .chat-panel { min-height: calc(100dvh - 205px); } }

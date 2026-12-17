@@ -33,10 +33,11 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('toggleButton') private toggleButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('loginButton') private loginButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
 
   readonly maxMessageLength = 1000;
 
-  isOpen = false;
+  isOpen = true;
   isSending = false;
   sessionReady = true;
   message = '';
@@ -53,6 +54,8 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   private requestSubscription?: Subscription;
   private authSubscription?: Subscription;
   private previousAuthStatus = '';
+  private readonly onHeaderLogin = () => this.auth.login();
+  private readonly onHeaderLogout = () => this.auth.logout();
 
   constructor(
     private readonly chatService: CatalogoChatService,
@@ -68,6 +71,8 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    window.addEventListener('catalogo-chat-login', this.onHeaderLogin);
+    window.addEventListener('catalogo-chat-logout', this.onHeaderLogout);
     this.authSubscription = this.auth.state$.subscribe((state) => {
       this.authState = state;
       if (
@@ -91,10 +96,12 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
       }
       this.previousAuthStatus = state.status;
     });
-    void this.auth.initialize();
+    void this.auth.initialize().then(() => window.dispatchEvent(new Event('catalogo-chat-ready')));
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('catalogo-chat-login', this.onHeaderLogin);
+    window.removeEventListener('catalogo-chat-logout', this.onHeaderLogout);
     this.requestSubscription?.unsubscribe();
     this.authSubscription?.unsubscribe();
   }
@@ -105,8 +112,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   }
 
   closeChat(): void {
-    this.isOpen = false;
-    window.setTimeout(() => this.toggleButton?.nativeElement.focus());
+    window.dispatchEvent(new Event('catalogo-chat-home'));
   }
 
   onPanelKeydown(event: KeyboardEvent): void {
@@ -318,7 +324,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
       this.focusInput();
       return;
     }
-    this.loginButton?.nativeElement.focus();
+    this.closeButton?.nativeElement.focus();
   }
 
   private resizeMessageInput(): void {

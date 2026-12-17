@@ -148,6 +148,13 @@ describe('CatalogoChatComponent', () => {
     );
   });
 
+  it('al abrir el panel no solicita token de aplicación ni envía un POST', () => {
+    authState.next({ status: 'anonymous', errorKey: '' });
+    component.openChat();
+    expect(component.isSending).toBeFalse();
+    expect(chatService.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('mantiene el catálogo público pero bloquea compositor y POST al usuario anónimo', () => {
     authState.next({ status: 'anonymous', errorKey: '' });
     component.openChat();
@@ -155,14 +162,12 @@ describe('CatalogoChatComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.auth-gate')).not.toBeNull();
-    expect(element.querySelector('.auth-login-button')?.textContent).toContain(
-      'Iniciar sesión institucional',
-    );
+    expect(element.querySelector('.auth-login-button')).toBeNull();
     expect(element.querySelector('textarea')).toBeNull();
     expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toBeNull();
     expect(chatService.sendMessage).not.toHaveBeenCalled();
 
-    (element.querySelector('.auth-login-button') as HTMLButtonElement).click();
+    window.dispatchEvent(new Event('catalogo-chat-login'));
     expect(authService.login).toHaveBeenCalledTimes(1);
   });
 
