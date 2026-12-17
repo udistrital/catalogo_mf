@@ -16,6 +16,7 @@ import {
   isChatAuthConfigured,
 } from './chat-auth.config';
 import { ChatSessionKeysService } from './chat-session-keys.service';
+import { ChatConversationStore } from '../components/catalogo-chat/chat-conversation.store';
 
 export type ChatAuthStatus =
   | 'initializing'
@@ -41,6 +42,7 @@ export class ChatAuthService implements OnDestroy {
   private readonly oidc = inject(CHAT_OIDC_SERVICE, { optional: true });
   private readonly storage = inject(AbstractSecurityStorage, { optional: true });
   private readonly sessionKeys = inject(ChatSessionKeysService, { optional: true });
+  private readonly conversations = inject(ChatConversationStore);
   private readonly stateSubject = new BehaviorSubject<ChatAuthState>({
     status: 'initializing',
     errorKey: '',
@@ -48,6 +50,7 @@ export class ChatAuthService implements OnDestroy {
   private readonly sessionEventSubject = new Subject<ChatAuthSessionEvent>();
   private initialization?: Promise<void>;
   private expiryTimer?: ReturnType<typeof setTimeout>;
+  private identityFingerprint: string | null = null;
   private readonly checkExpiryOnFocus = () => {
     if (!document.hidden && this.snapshot.status === 'authenticated') this.scheduleExpiration();
   };
@@ -57,6 +60,11 @@ export class ChatAuthService implements OnDestroy {
 
   get snapshot(): ChatAuthState {
     return this.stateSubject.value;
+  }
+
+  /** Only available after OIDC has validated the ID token, never from localStorage. */
+  get conversationIdentity(): string | null {
+    return this.identityFingerprint;
   }
 
   get canLogin(): boolean {
@@ -96,9 +104,10 @@ export class ChatAuthService implements OnDestroy {
     }
     this.initialization = firstValueFrom(
       this.oidc.checkAuth(callbackUrl, CHAT_AUTH_CONFIG_ID).pipe(take(1)),
-    ).then((result) => {
+    ).then(async (result) => {
       this.clearCallbackParameters();
       if (result.isAuthenticated && result.accessToken) {
+        this.identityFingerprint = await this.fingerprintValidatedIdentity(result.idToken ?? '');
         this.setState('authenticated');
         this.scheduleExpiration();
         if (this.snapshot.status !== 'authenticated') return;
@@ -110,16 +119,19 @@ export class ChatAuthService implements OnDestroy {
       }
 
       if (result.errorMessage) {
+        this.identityFingerprint = null;
         this.sessionKeys?.clear();
         this.oidc?.logoffLocal(CHAT_AUTH_CONFIG_ID);
         this.setState('error', 'CHAT.AUTH.CALLBACK_ERROR');
         return;
       }
+      this.identityFingerprint = null;
       this.sessionKeys?.clear();
       this.oidc?.logoffLocal(CHAT_AUTH_CONFIG_ID);
       this.setState('anonymous');
     }).catch(() => {
       this.clearCallbackParameters();
+      this.identityFingerprint = null;
       this.sessionKeys?.clear();
       this.oidc?.logoffLocal(CHAT_AUTH_CONFIG_ID);
       this.setState('error', 'CHAT.AUTH.CALLBACK_ERROR');
@@ -156,6 +168,8 @@ export class ChatAuthService implements OnDestroy {
     }
 
     this.removeResumeMarker();
+    this.conversations.clear();
+    this.identityFingerprint = null;
     this.sessionKeys?.clear();
     this.clearExpirationTimer();
     this.sessionEventSubject.next('logout');
@@ -179,6 +193,8 @@ export class ChatAuthService implements OnDestroy {
       return;
     }
 
+    this.conversations.clear();
+    this.identityFingerprint = null;
     this.sessionKeys?.clear();
     this.oidc?.logoffLocal(CHAT_AUTH_CONFIG_ID);
     this.clearExpirationTimer();
@@ -260,6 +276,27 @@ export class ChatAuthService implements OnDestroy {
       window.sessionStorage.removeItem(ChatAuthService.resumeChatKey);
     } catch {
       // No hay estado persistente que limpiar.
+    }
+  }
+
+  private async fingerprintValidatedIdentity(idToken: string): Promise<string | null> {
+    try {
+      const payload = idToken.split('.')[1];
+      if (!payload) return null;
+      const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as {
+        iss?: unknown; sub?: unknown; aud?: unknown;
+      };
+      if (typeof claims.iss !== 'string' || typeof claims.sub !== 'string'
+        || !claims.iss || !claims.sub || !window.crypto?.subtle) return null;
+      const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+      if (!audience.includes(this.config.clientId)) return null;
+      const input = new TextEncoder().encode(JSON.stringify([
+        claims.iss, claims.sub, this.config.clientId, this.config.redirectUrl,
+      ]));
+      const digest = await window.crypto.subtle.digest('SHA-256', input);
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return null;
     }
   }
 }

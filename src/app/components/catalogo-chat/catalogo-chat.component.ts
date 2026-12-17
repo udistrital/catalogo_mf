@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import {
@@ -12,13 +12,9 @@ import {
   CatalogoChatService,
   CatalogoChatSource,
 } from './catalogo-chat.service';
+import { ChatConversationStore, StoredChatMessage } from './chat-conversation.store';
 
-interface ChatMessage {
-  id: number;
-  role: 'user' | 'assistant';
-  text: string;
-  sources: CatalogoChatSource[];
-}
+type ChatMessage = StoredChatMessage;
 
 @Component({
   selector: 'app-catalogo-chat',
@@ -27,13 +23,8 @@ interface ChatMessage {
   styleUrl: './catalogo-chat.component.scss',
 })
 export class CatalogoChatComponent implements OnInit, OnDestroy {
-  private static readonly sessionStorageKey = 'catalogo_chat_session_id';
-
   @ViewChild('messageInput') private messageInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
-  @ViewChild('toggleButton') private toggleButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('loginButton') private loginButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
 
   readonly maxMessageLength = 1000;
 
@@ -45,6 +36,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   errorNotice = '';
   errorNoticeKey = '';
   canRetry = false;
+  announcement = '';
   authState: ChatAuthState = { status: 'initializing', errorKey: '' };
 
   private messageSequence = 0;
@@ -60,6 +52,8 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   constructor(
     private readonly chatService: CatalogoChatService,
     readonly auth: ChatAuthService,
+    private readonly conversations: ChatConversationStore,
+    private readonly translate: TranslateService,
   ) {}
 
   get isAuthenticated(): boolean {
@@ -79,12 +73,12 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
         state.status === 'authenticated'
         && this.previousAuthStatus !== 'authenticated'
       ) {
-        this.startSession(true);
+        this.startSession(false);
         if (this.auth.consumeResumeChat()) {
           this.isOpen = true;
         }
         window.setTimeout(() => this.focusInput());
-      } else if (state.status !== 'authenticated') {
+      } else if (['anonymous', 'error', 'expired', 'misconfigured'].includes(state.status)) {
         this.clearConversation();
         if (
           ['anonymous', 'error', 'expired', 'misconfigured'].includes(state.status)
@@ -109,17 +103,6 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   openChat(): void {
     this.isOpen = true;
     window.setTimeout(() => this.focusPrimaryAction());
-  }
-
-  closeChat(): void {
-    window.dispatchEvent(new Event('catalogo-chat-home'));
-  }
-
-  onPanelKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.closeChat();
-    }
   }
 
   onComposerKeydown(event: KeyboardEvent): void {
@@ -158,18 +141,11 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     if (!this.isAuthenticated) {
       return;
     }
+    if (this.messages.length && !window.confirm(this.translate.instant('CHAT.ACTION.NEW_CONFIRM'))) return;
     this.requestSubscription?.unsubscribe();
     this.isSending = false;
     this.startSession(true);
     window.setTimeout(() => this.focusInput());
-  }
-
-  login(): void {
-    this.auth.login();
-  }
-
-  logout(): void {
-    this.auth.logout();
   }
 
   sourceDomain(url: string): string {
@@ -202,6 +178,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     this.errorNotice = '';
     this.errorNoticeKey = '';
     this.canRetry = false;
+    this.announcement = '';
     const requestSessionId = this.sessionId;
 
     this.requestSubscription = this.chatService.sendMessage(
@@ -213,6 +190,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
           return;
         }
         this.addMessage('assistant', response.respuesta, response.fuentes);
+        this.announcement = response.respuesta.slice(0, 500);
         this.isSending = false;
         this.failedMessage = '';
         this.scrollToLatestMessage();
@@ -241,18 +219,17 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     this.canRetry = false;
     this.failedMessage = '';
     this.message = '';
-    this.messages = [];
+    this.announcement = '';
+    if (forceNew) this.conversations.clear();
+    const restored = forceNew ? null : this.conversations.read(this.auth.conversationIdentity);
+    this.messages = restored?.messages ?? [];
+    this.messageSequence = this.messages.at(-1)?.id ?? 0;
     this.shouldStickToBottom = true;
 
     try {
-      const storedSession = forceNew
-        ? null
-        : window.sessionStorage.getItem(CatalogoChatComponent.sessionStorageKey);
-      this.sessionId = storedSession && this.isUuidV4(storedSession)
-        ? storedSession
-        : this.generateSessionId();
-      window.sessionStorage.setItem(CatalogoChatComponent.sessionStorageKey, this.sessionId);
+      this.sessionId = restored?.sessionId ?? this.generateSessionId();
       this.sessionReady = true;
+      this.persistConversation();
     } catch {
       this.sessionId = '';
       this.sessionReady = false;
@@ -273,11 +250,8 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     this.errorNoticeKey = '';
     this.canRetry = false;
     this.failedMessage = '';
-    try {
-      window.sessionStorage.removeItem(CatalogoChatComponent.sessionStorageKey);
-    } catch {
-      // No hay estado de conversación persistente que limpiar.
-    }
+    this.announcement = '';
+    this.conversations.clear();
   }
 
   private generateSessionId(): string {
@@ -300,10 +274,6 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     ].join('-');
   }
 
-  private isUuidV4(value: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-  }
-
   private addMessage(
     role: 'user' | 'assistant',
     text: string,
@@ -311,6 +281,12 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   ): void {
     this.messageSequence += 1;
     this.messages.push({ id: this.messageSequence, role, text, sources });
+    this.persistConversation();
+  }
+
+  private persistConversation(): void {
+    if (this.sessionId) this.conversations.write(this.auth.conversationIdentity,
+      { sessionId: this.sessionId, messages: this.messages });
   }
 
   private focusInput(): void {
@@ -324,7 +300,7 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
       this.focusInput();
       return;
     }
-    this.closeButton?.nativeElement.focus();
+    // The institutional sign-in control belongs to the root header.
   }
 
   private resizeMessageInput(): void {

@@ -198,10 +198,11 @@
     },
     "ACTION": {
       "NEW": "New conversation",
-      "LOGOUT": "Sign out of institutional session",
-      "CLOSE": "Close assistant"
+      "NEW_CONFIRM": "Start a new conversation? Messages from this tab will be deleted and cannot be recovered."
     },
     "AUTH": {
+      "LOADING_TITLE": "Preparing the assistant…",
+      "HEADER_LOGIN": "Use “Sign in” in the header to access the assistant.",
       "TITLE": "Sign in with your institutional account",
       "EXPIRED_TITLE": "Your institutional session has ended",
       "DESCRIPTION": "Sign in before using the assistant so the service can protect access and associate each conversation with its user.",
@@ -236,7 +237,7 @@
     },
     "COMPOSER": {
       "LABEL": "Write your question",
-      "PLACEHOLDER": "Ask about a system or service...",
+      "PLACEHOLDER": "Ask your question…",
       "SEND": "Send message",
       "PRIVACY": "Answers depend on the available documentation. Do not share sensitive information."
     },

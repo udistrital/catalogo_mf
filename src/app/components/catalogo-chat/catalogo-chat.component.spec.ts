@@ -5,6 +5,11 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { ChatAuthService, ChatAuthState } from '../../auth/chat-auth.service';
 import { CatalogoChatComponent } from './catalogo-chat.component';
 import { CatalogoChatRequestError, CatalogoChatService } from './catalogo-chat.service';
+import { ChatConversationStore } from './chat-conversation.store';
+
+function storedSessionId(): string | null {
+  return (JSON.parse(sessionStorage.getItem(ChatConversationStore.key) || '{}') as { sessionId?: string }).sessionId ?? null;
+}
 
 const translations = {
   es: {
@@ -16,11 +21,14 @@ const translations = {
       },
       ACTION: {
         NEW: 'Nueva conversación',
+        NEW_CONFIRM: '¿Iniciar otra conversación?',
         LOGOUT: 'Cerrar sesión institucional',
         CLOSE: 'Cerrar asistente',
       },
       AUTH: {
         TITLE: 'Accede con tu cuenta institucional',
+        LOADING_TITLE: 'Preparando el asistente…',
+        HEADER_LOGIN: 'Usa Iniciar sesión en la cabecera.',
         EXPIRED_TITLE: 'Tu sesión institucional finalizó',
         DESCRIPTION: 'Inicia sesión antes de consultar el asistente.',
         ASSURANCE: 'La autenticación se realiza en el servicio institucional.',
@@ -60,11 +68,14 @@ const translations = {
       HEADER: { TITLE: 'OATI Assistant', SUBTITLE: 'Discover our systems' },
       ACTION: {
         NEW: 'New conversation',
+        NEW_CONFIRM: 'Start a new conversation?',
         LOGOUT: 'Sign out',
         CLOSE: 'Close assistant',
       },
       AUTH: {
         TITLE: 'Sign in with your institutional account',
+        LOADING_TITLE: 'Preparing the assistant…',
+        HEADER_LOGIN: 'Use Sign in in the header.',
         EXPIRED_TITLE: 'Your institutional session has ended',
         DESCRIPTION: 'Sign in before using the assistant.',
         ASSURANCE: 'Authentication uses the institutional service.',
@@ -88,7 +99,7 @@ const translations = {
       SOURCES: { TITLE: 'Sources consulted' },
       COMPOSER: {
         LABEL: 'Write your question',
-        PLACEHOLDER: 'Ask about a system or service...',
+        PLACEHOLDER: 'Ask your question…',
         SEND: 'Send message',
         PRIVACY: 'Answers depend on the available documentation.',
       },
@@ -106,6 +117,9 @@ describe('CatalogoChatComponent', () => {
   let translate: TranslateService;
 
   beforeEach(async () => {
+    sessionStorage.removeItem(ChatConversationStore.key);
+    sessionStorage.removeItem('catalogo_chat_session_id');
+    spyOn(window, 'confirm').and.returnValue(true);
     chatService = jasmine.createSpyObj<CatalogoChatService>('CatalogoChatService', ['sendMessage']);
     authState = new BehaviorSubject<ChatAuthState>({
       status: 'authenticated',
@@ -118,6 +132,7 @@ describe('CatalogoChatComponent', () => {
         state$: authState.asObservable(),
         canLogin: true,
         authenticationRequired: true,
+        conversationIdentity: 'test-identity',
       },
     );
     authService.initialize.and.resolveTo();
@@ -143,7 +158,7 @@ describe('CatalogoChatComponent', () => {
 
   it('crea una sesión conversacional segura solo al estar autenticado', () => {
     expect(component).toBeTruthy();
-    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toMatch(
+    expect(storedSessionId()).toMatch(
       /^[0-9a-f-]{36}$/i,
     );
   });
@@ -164,7 +179,7 @@ describe('CatalogoChatComponent', () => {
     expect(element.querySelector('.auth-gate')).not.toBeNull();
     expect(element.querySelector('.auth-login-button')).toBeNull();
     expect(element.querySelector('textarea')).toBeNull();
-    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toBeNull();
+    expect(storedSessionId()).toBeNull();
     expect(chatService.sendMessage).not.toHaveBeenCalled();
 
     window.dispatchEvent(new Event('catalogo-chat-login'));
@@ -186,7 +201,7 @@ describe('CatalogoChatComponent', () => {
     fixture.detectChanges();
 
     expect(component.messages).toEqual([]);
-    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toBeNull();
+    expect(storedSessionId()).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('.auth-gate')).not.toBeNull();
   });
 
@@ -208,8 +223,20 @@ describe('CatalogoChatComponent', () => {
     expect(chatService.sendMessage).not.toHaveBeenCalled();
   });
 
+  it('expone solo la acción conversacional, sin X ni logout duplicados', () => {
+    fixture.detectChanges();
+    const header = (fixture.nativeElement as HTMLElement).querySelector('.chat-header')!;
+    const actions = header.querySelectorAll('button');
+    expect(actions.length).toBe(1);
+    expect(actions[0].getAttribute('aria-label')).toBe('Nueva conversación');
+    expect(actions[0].textContent).toContain('Nueva conversación');
+    expect(header.textContent).not.toContain('Cerrar sesión');
+    expect(header.querySelector('[title="Cerrar asistente"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('off');
+  });
+
   it('oculta la bienvenida al iniciar una conversación real', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     chatService.sendMessage.and.returnValue(of({
       respuesta: 'Respuesta institucional.',
       session_id: sessionId,
@@ -224,10 +251,12 @@ describe('CatalogoChatComponent', () => {
 
     expect(element.querySelector('.welcome-state')).toBeNull();
     expect(component.messages.map((item) => item.role)).toEqual(['user', 'assistant']);
+    expect(element.querySelector('.user-row .user-message')).not.toBeNull();
+    expect(element.querySelector('.message-row:not(.user-row) .assistant-message')).not.toBeNull();
   });
 
   it('conserva la sesión durante preguntas de seguimiento', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     chatService.sendMessage.and.returnValue(of({
       respuesta: 'Respuesta',
       session_id: sessionId,
@@ -245,8 +274,32 @@ describe('CatalogoChatComponent', () => {
     );
   });
 
+  it('restaura dos intercambios al remount sin repetir POST ni cambiar session_id', () => {
+    const sessionId = storedSessionId()!;
+    chatService.sendMessage.and.callFake((_, sentSessionId) => of({
+      respuesta: 'Respuesta institucional', session_id: sentSessionId,
+      fuentes: [{ titulo: 'Universidad', url: 'https://www.udistrital.edu.co/info' }],
+    }));
+    component.message = 'Pregunta uno';
+    component.sendCurrentMessage();
+    component.message = 'Pregunta dos';
+    component.sendCurrentMessage();
+    expect(chatService.sendMessage).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+
+    const reloaded = TestBed.createComponent(CatalogoChatComponent);
+    reloaded.detectChanges();
+    expect(storedSessionId()).toBe(sessionId);
+    expect(reloaded.componentInstance.messages.map(({ role }) => role))
+      .toEqual(['user', 'assistant', 'user', 'assistant']);
+    expect(reloaded.componentInstance.messages[1].sources[0].url)
+      .toBe('https://www.udistrital.edu.co/info');
+    expect(chatService.sendMessage).toHaveBeenCalledTimes(2);
+    reloaded.destroy();
+  });
+
   it('inicia una conversación aislada y restaura la bienvenida textual', () => {
-    const firstSession = window.sessionStorage.getItem('catalogo_chat_session_id');
+    const firstSession = storedSessionId();
     chatService.sendMessage.and.returnValue(of({
       respuesta: 'Respuesta',
       session_id: firstSession!,
@@ -262,15 +315,30 @@ describe('CatalogoChatComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(window.sessionStorage.getItem('catalogo_chat_session_id')).not.toBe(firstSession);
+    expect(storedSessionId()).not.toBe(firstSession);
     expect(component.messages.length).toBe(0);
     expect(component.errorNotice).toBe('');
     expect(element.querySelector('.welcome-state')).not.toBeNull();
     expect(element.querySelector('.suggestion-chip')).toBeNull();
   });
 
+  it('pide confirmación antes de borrar mensajes en una nueva conversación', () => {
+    const firstSession = storedSessionId();
+    chatService.sendMessage.and.returnValue(of({ respuesta: 'Respuesta', session_id: firstSession!, fuentes: [] }));
+    component.message = 'Pregunta';
+    component.sendCurrentMessage();
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    component.newConversation();
+    expect(storedSessionId()).toBe(firstSession);
+    expect(component.messages.length).toBe(2);
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    component.newConversation();
+    expect(storedSessionId()).not.toBe(firstSession);
+    expect(component.messages).toEqual([]);
+  });
+
   it('permite reintentar sin duplicar el mensaje del usuario', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     chatService.sendMessage.and.returnValue(throwError(() =>
       new CatalogoChatRequestError(
         'Servicio no disponible',
@@ -319,7 +387,7 @@ describe('CatalogoChatComponent', () => {
   });
 
   it('renderiza respuestas largas y fuentes seguras sin HTML interpretado', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     const longResponse = `Primera línea\n${'<script>alert(1)</script> '.repeat(30)}`;
     chatService.sendMessage.and.returnValue(of({
       respuesta: longResponse,
@@ -345,7 +413,7 @@ describe('CatalogoChatComponent', () => {
   });
 
   it('oculta la sección de fuentes cuando la respuesta no las incluye', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     chatService.sendMessage.and.returnValue(of({
       respuesta: 'Respuesta sin fuentes',
       session_id: sessionId,
@@ -360,7 +428,7 @@ describe('CatalogoChatComponent', () => {
   });
 
   it('envía con Enter y no envía durante composición IME', () => {
-    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    const sessionId = storedSessionId()!;
     chatService.sendMessage.and.returnValue(of({
       respuesta: 'Respuesta',
       session_id: sessionId,
@@ -386,6 +454,6 @@ describe('CatalogoChatComponent', () => {
 
     expect(element.querySelector('.chat-header h2')?.textContent).toContain('OATI Assistant');
     expect(element.querySelector('.welcome-state')?.textContent).toContain('How can we guide you?');
-    expect(element.querySelector('textarea')?.placeholder).toBe('Ask about a system or service...');
+    expect(element.querySelector('textarea')?.placeholder).toBe('Ask your question…');
   });
 });

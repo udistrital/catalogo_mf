@@ -72,6 +72,23 @@ describe('ChatAuthService', () => {
     );
   });
 
+  it('aísla el historial mediante una huella de la identidad OIDC validada', async () => {
+    const payload = btoa(JSON.stringify({
+      iss: configuredAuth.authority, sub: 'user-1', aud: configuredAuth.clientId,
+    })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    oidc.checkAuth.and.returnValue(of({
+      isAuthenticated: true, accessToken: 'synthetic-access',
+      idToken: `header.${payload}.signature`, userData: null,
+    }));
+    const service = TestBed.inject(ChatAuthService);
+    await service.initialize();
+    expect(service.conversationIdentity).toMatch(/^[a-f0-9]{64}$/);
+    expect(service.conversationIdentity).not.toContain('user-1');
+    oidc.logoff.and.returnValue(of(null));
+    service.logout();
+    expect(service.conversationIdentity).toBeNull();
+  });
+
   it('queda anónimo tras una recarga sin tokens en memoria', async () => {
     oidc.checkAuth.and.returnValue(of({
       isAuthenticated: false,
