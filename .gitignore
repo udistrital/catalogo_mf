@@ -33,6 +33,8 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/src/environments/environment.ts.before-local.bak*
+/src/environments/environment.local.ts.before-simplification.bak
 /libpeerconnection.log
 testem.log
 /typings
