@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { CatalogoAssetUrlPipe } from '../../config/catalogo-asset-url.pipe';
 
 interface Aplicativo {
   nombre: string;
@@ -10,7 +11,7 @@ interface Aplicativo {
 
 @Component({
   selector: 'catalogo',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, CatalogoAssetUrlPipe],
   templateUrl: './catalogo.component.html',
   styleUrl: './catalogo.component.scss'
 })

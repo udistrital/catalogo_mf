@@ -18,81 +18,71 @@
           "builder": "@angular-devkit/build-angular:application",
           "options": {
             "outputPath": "dist",
-            "index": "src/index.html",
             "browser": "src/main.ts",
-            "polyfills": [
-              "zone.js"
-            ],
+            "index": "src/index.html",
+            "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "assets": [
-              "src/favicon.ico",
-              "src/assets"
-            ],
-            "styles": [
-              "src/styles.scss"
-            ],
-            "scripts": []
+            "assets": ["src/favicon.ico", "src/assets"],
+            "styles": ["src/styles.scss"],
+            "scripts": [],
+            "outputHashing": "none"
           },
           "configurations": {
-            "production": {
-              "optimization": true,
-              "outputHashing": "none",
-              "sourceMap": false,
-              "namedChunks": false,
-              "aot": true,
-              "extractLicenses": true,
+            "local": {
+              "optimization": false,
+              "sourceMap": true,
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.production.ts"
+                  "with": "src/environments/environment.local.ts"
                 }
-              ],
-              "deployUrl": ""
+              ]
             },
             "development": {
               "optimization": true,
-              "outputHashing": "none",
               "sourceMap": false,
-              "namedChunks": false,
-              "aot": true,
-              "extractLicenses": true,
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.development.ts"
-                }
-              ],
-              "deployUrl": ""
+              "fileReplacements": [{ "replace": "src/environments/environment.ts", "with": "src/environments/environment.development.ts" }]
             },
-            "local": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
-              "namedChunks": true,
-              "outputHashing": "none",
-              "deployUrl": "http://localhost:4200/"
+            "production": {
+              "optimization": true,
+              "sourceMap": false,
+              "fileReplacements": [{ "replace": "src/environments/environment.ts", "with": "src/environments/environment.production.ts" }]
             }
-          },
-          "defaultConfiguration": "production"
+          }
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": { "buildTarget": "catalogo_mf:build:local", "port": 4200 }
+        },
+        "single-spa-build": {
+          "builder": "@angular-builders/custom-webpack:browser",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "customWebpackConfig": {
+              "path": "./extra-webpack.config.js",
+              "libraryTarget": "system",
+              "excludeAngularDependencies": false
+            },
+            "outputPath": "dist/single-spa",
+            "main": "src/main.single-spa.ts",
+            "index": "src/index.html",
+            "polyfills": [],
+            "tsConfig": "tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": ["src/assets/i18n"],
+            "styles": ["src/styles.scss"],
+            "scripts": [],
+            "outputHashing": "none"
           },
           "configurations": {
-            "production": {
-              "buildTarget": "catalogo_mf:build:production"
-            },
-            "development": {
-              "buildTarget": "catalogo_mf:build:development"
-            },
-            "local": {
-              "buildTarget": "catalogo_mf:build:local"
-            }
-          },
-          "defaultConfiguration": "local"
+            "local": { "optimization": false, "sourceMap": true, "deployUrl": "http://localhost:4201/" },
+            "development": { "optimization": true, "sourceMap": false, "fileReplacements": [{ "replace": "src/environments/environment.ts", "with": "src/environments/environment.development.ts" }] },
+            "production": { "optimization": true, "sourceMap": false, "fileReplacements": [{ "replace": "src/environments/environment.ts", "with": "src/environments/environment.production.ts" }] }
+          }
+        },
+        "single-spa-serve": {
+          "builder": "@angular-builders/custom-webpack:dev-server",
+          "options": { "buildTarget": "catalogo_mf:single-spa-build:local", "port": 4201, "liveReload": false, "headers": { "Access-Control-Allow-Origin": "http://localhost:4200" } }
         },
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n"

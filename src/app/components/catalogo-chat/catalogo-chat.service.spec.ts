@@ -2,17 +2,31 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { environment } from '../../../environments/environment';
+import {
+  CATALOGO_CHAT_API_CONFIG,
+  CatalogoChatApiConfig,
+  CATALOGO_CHAT_API_PATH,
+} from '../../config/catalogo-chat-api.config';
 import { CatalogoChatRequestError, CatalogoChatService } from './catalogo-chat.service';
 
 describe('CatalogoChatService', () => {
   let service: CatalogoChatService;
   let httpMock: HttpTestingController;
+  let apiConfig: CatalogoChatApiConfig;
   const sessionId = 'f65cb17c-0b20-47ae-9c68-129e929c5bc6';
 
   beforeEach(() => {
+    apiConfig = {
+      environmentName: 'test',
+      url: `https://api.example.invalid/gateway${CATALOGO_CHAT_API_PATH}`,
+      clientOrigin: 'https://catalogo.example.invalid/',
+    };
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CATALOGO_CHAT_API_CONFIG, useValue: apiConfig },
+      ],
     });
     service = TestBed.inject(CatalogoChatService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -26,7 +40,7 @@ describe('CatalogoChatService', () => {
       expect(response.fuentes.length).toBe(1);
     });
 
-    const request = httpMock.expectOne(environment.chatApiUrl);
+    const request = httpMock.expectOne(apiConfig.url);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       mensaje: '¿Para qué sirve Argo?',
@@ -53,7 +67,7 @@ describe('CatalogoChatService', () => {
       error: (error: CatalogoChatRequestError) => receivedError = error,
     });
 
-    httpMock.expectOne(environment.chatApiUrl).flush(
+    httpMock.expectOne(apiConfig.url).flush(
       {},
       { status: 429, statusText: 'Too Many Requests' },
     );
@@ -67,7 +81,7 @@ describe('CatalogoChatService', () => {
     service.sendMessage('Hola', sessionId).subscribe({
       error: (error: CatalogoChatRequestError) => errors.push(error),
     });
-    httpMock.expectOne(environment.chatApiUrl).flush(
+    httpMock.expectOne(apiConfig.url).flush(
       {},
       { status: 401, statusText: 'Unauthorized' },
     );
@@ -75,7 +89,7 @@ describe('CatalogoChatService', () => {
     service.sendMessage('Hola', sessionId).subscribe({
       error: (error: CatalogoChatRequestError) => errors.push(error),
     });
-    httpMock.expectOne(environment.chatApiUrl).flush(
+    httpMock.expectOne(apiConfig.url).flush(
       {},
       { status: 403, statusText: 'Forbidden' },
     );
@@ -86,5 +100,55 @@ describe('CatalogoChatService', () => {
       'CHAT.ERROR.UNAUTHORIZED',
       'CHAT.ERROR.FORBIDDEN',
     ]);
+  });
+
+  it('bloquea una configuración incompleta sin generar solicitudes', () => {
+    apiConfig.url = '';
+    let receivedError: CatalogoChatRequestError | undefined;
+
+    service.sendMessage('Hola', sessionId).subscribe({
+      error: (error: CatalogoChatRequestError) => receivedError = error,
+    });
+
+    httpMock.expectNone(() => true);
+    expect(receivedError?.translationKey).toBe('CHAT.ERROR.CONFIGURATION');
+    expect(receivedError?.retryable).toBeFalse();
+  });
+
+  it('clasifica un 403 HTML de CloudFront como fallo de integración', () => {
+    let receivedError: CatalogoChatRequestError | undefined;
+    service.sendMessage('Hola', sessionId).subscribe({
+      error: (error: CatalogoChatRequestError) => receivedError = error,
+    });
+
+    httpMock.expectOne(apiConfig.url).flush(
+      '<html><body>Forbidden</body></html>',
+      {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: {
+          'Content-Type': 'text/html',
+          'Server': 'CloudFront',
+        },
+      },
+    );
+
+    expect(receivedError?.translationKey).toBe('CHAT.ERROR.INTEGRATION');
+    expect(receivedError?.retryable).toBeTrue();
+  });
+
+  it('clasifica errores 5xx como indisponibilidad temporal', () => {
+    let receivedError: CatalogoChatRequestError | undefined;
+    service.sendMessage('Hola', sessionId).subscribe({
+      error: (error: CatalogoChatRequestError) => receivedError = error,
+    });
+
+    httpMock.expectOne(apiConfig.url).flush(
+      {},
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(receivedError?.translationKey).toBe('CHAT.ERROR.UNAVAILABLE');
+    expect(receivedError?.retryable).toBeTrue();
   });
 });

@@ -3,17 +3,29 @@ import { AbstractSecurityStorage } from 'angular-auth-oidc-client';
 
 @Injectable()
 export class ChatAuthStorageService extends AbstractSecurityStorage {
-  private static readonly storagePrefix = 'catalogo_chat_oidc_flow:';
-  private static readonly flowKeys = new Set([
-    'authNonce',
-    'authStateControl',
-    'authWellKnownEndPoints',
-    'codeVerifier',
-    'storageCodeFlowInProgress',
-    'storageCustomParamsAuthRequest',
-  ]);
+  private static readonly storagePrefix = 'catalogo_chat_oidc:';
 
   private readonly memory = new Map<string, string>();
+
+  constructor() {
+    super();
+    // Migrate sessions created by the old version without keeping a second
+    // copy of the credentials in localStorage.
+    try {
+      for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+        const key = window.localStorage.key(index);
+        if (key?.startsWith(ChatAuthStorageService.storagePrefix)) {
+          const value = window.localStorage.getItem(key);
+          if (value !== null && window.sessionStorage.getItem(key) === null) {
+            window.sessionStorage.setItem(key, value);
+          }
+          if (window.sessionStorage.getItem(key) !== null) window.localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // If storage is restricted, only the current in-memory session is available.
+    }
+  }
 
   override read(key: string): string | null {
     const memoryValue = this.memory.get(key);
@@ -22,7 +34,7 @@ export class ChatAuthStorageService extends AbstractSecurityStorage {
     }
 
     try {
-      return window.sessionStorage.getItem(this.flowStorageKey(key));
+      return window.sessionStorage.getItem(this.storageKey(key));
     } catch {
       return null;
     }
@@ -30,23 +42,18 @@ export class ChatAuthStorageService extends AbstractSecurityStorage {
 
   override write(key: string, value: string): void {
     this.memory.set(key, value);
-    const flowValue = this.onlyFlowState(value);
-
     try {
-      if (flowValue) {
-        window.sessionStorage.setItem(this.flowStorageKey(key), flowValue);
-      } else {
-        window.sessionStorage.removeItem(this.flowStorageKey(key));
-      }
+      window.sessionStorage.setItem(this.storageKey(key), value);
     } catch {
-      // El flujo seguirá en memoria y fallará de forma segura tras un redirect.
+      // El estado no sobrevivirá a una recarga si el navegador bloquea sessionStorage.
     }
   }
 
   override remove(key: string): void {
     this.memory.delete(key);
     try {
-      window.sessionStorage.removeItem(this.flowStorageKey(key));
+      window.sessionStorage.removeItem(this.storageKey(key));
+      window.localStorage.removeItem(this.storageKey(key));
     } catch {
       // No hay almacenamiento persistente que limpiar.
     }
@@ -61,30 +68,18 @@ export class ChatAuthStorageService extends AbstractSecurityStorage {
           window.sessionStorage.removeItem(key);
         }
       }
+      for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+        const key = window.localStorage.key(index);
+        if (key?.startsWith(ChatAuthStorageService.storagePrefix)) {
+          window.localStorage.removeItem(key);
+        }
+      }
     } catch {
       // No hay almacenamiento persistente que limpiar.
     }
   }
 
-  private onlyFlowState(value: string): string | null {
-    try {
-      const parsed = JSON.parse(value) as Record<string, unknown>;
-      const flowState = Object.fromEntries(
-        Object.entries(parsed).filter(([key, entryValue]) =>
-          ChatAuthStorageService.flowKeys.has(key)
-          && entryValue !== null
-          && entryValue !== ''
-          && entryValue !== false),
-      );
-      return Object.keys(flowState).length > 0
-        ? JSON.stringify(flowState)
-        : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private flowStorageKey(key: string): string {
+  private storageKey(key: string): string {
     return `${ChatAuthStorageService.storagePrefix}${key}`;
   }
 }
