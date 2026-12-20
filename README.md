@@ -13,7 +13,7 @@ cd /ruta/a/catalogo_mf && npm ci && npm start       # bundle en :4201
 cd /ruta/a/catalogo_root && npm ci && npm start  # aplicación en :4200
 ```
 
-Pruebas: `npm test -- --watch=false --browsers=ChromeHeadless`; builds `npm run build:local`, `build:test`, `build:prod` (bundle SystemJS en `dist/main.js`, verificado automáticamente). El pipeline publica `dist/**/*` en el origen del microcliente: **`/main.js` debe ser el módulo SystemJS**, no el build Angular standalone. Para compilar la aplicación independiente sin publicarla como microfrontend: `npm run build:standalone` (salida `standalone-dist/`). Si ya existe un `/main.js` antiguo en S3/CloudFront, sustituirlo e invalidar su caché. El E2E integrado se ejecuta desde el root con ambos servidores activos.
+Pruebas: `npm test -- --watch=false --browsers=ChromeHeadless`; builds `npm run build:local`, `build:test`, `build:prod` (bundle SystemJS en `dist/main.js`, verificado automáticamente). El pipeline publica `dist/**/*` en `cliente-pruebas/catalogo/catalogo_mf/` (producción: `cliente-prod/catalogo/catalogo_mf/`), el mismo prefijo `catalogo/` usado por el root. La URL pública `https://pruebascatalogochatbot.portaloas.udistrital.edu.co/main.js` debe comenzar por `System.register(`, no por el bootstrap Angular standalone. Si el objeto en S3 ya cambió pero el dominio sigue sirviendo el anterior, verificar el origen/path de CloudFront e invalidar `/main.js`. Para compilar la aplicación independiente sin publicarla como microfrontend: `npm run build:standalone` (salida `standalone-dist/`). El E2E integrado se ejecuta desde el root con ambos servidores activos.
 
 ## Login y API
 
