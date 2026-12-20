@@ -4,10 +4,11 @@
   "scripts": {
     "ng": "ng",
     "start": "ng run catalogo_mf:single-spa-serve",
-    "build": "ng run catalogo_mf:single-spa-build:production",
-    "build:local": "ng run catalogo_mf:single-spa-build:local",
-    "build:test": "ng run catalogo_mf:single-spa-build:development",
-    "build:prod": "ng run catalogo_mf:single-spa-build:production",
+    "build": "ng run catalogo_mf:single-spa-build:production && node scripts/verify-single-spa.cjs",
+    "build:local": "ng run catalogo_mf:single-spa-build:local && node scripts/verify-single-spa.cjs",
+    "build:test": "ng run catalogo_mf:single-spa-build:development && node scripts/verify-single-spa.cjs",
+    "build:prod": "ng run catalogo_mf:single-spa-build:production && node scripts/verify-single-spa.cjs",
+    "build:standalone": "ng run catalogo_mf:build:development",
     "test": "ng test"
   },
   "private": true,
