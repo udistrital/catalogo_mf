@@ -42,18 +42,18 @@ export function chatAuthFromEnvironment(environment: CatalogoRuntimeConfig): Cha
     required: true,
     authority: issuer,
     discoveryUrl: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/oidcdiscovery/.well-known/openid-configuration',
-    authorizationEndpoint: token.AUTORIZATION_URL,
+    authorizationEndpoint: token?.AUTORIZATION_URL ?? '',
     tokenEndpoint: issuer,
     userInfoEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/userinfo',
     jwksUri: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/jwks',
-    endSessionEndpoint: token.SIGN_OUT_URL,
+    endSessionEndpoint: token?.SIGN_OUT_URL ?? '',
     revocationEndpoint: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/revoke',
-    clientId: token.CLIENTE_ID,
-    scope: token.SCOPE,
+    clientId: token?.CLIENTE_ID ?? '',
+    scope: token?.SCOPE ?? '',
     // Polux uses the implicit OIDC response; only the chat initiates login here.
-    responseType: token.RESPONSE_TYPE,
-    redirectUrl: token.REDIRECT_URL,
-    postLogoutRedirectUri: token.SIGN_OUT_REDIRECT_URL,
+    responseType: token?.RESPONSE_TYPE ?? '',
+    redirectUrl: token?.REDIRECT_URL ?? '',
+    postLogoutRedirectUri: token?.SIGN_OUT_REDIRECT_URL ?? '',
   };
 }
 

@@ -12,8 +12,8 @@ export interface CatalogoChatApiConfig {
 
 export interface CatalogoChatEnvironmentConfig {
   entorno: 'local' | 'test' | 'prod';
-  CHAT_API_BASE_URL: string;
-  TOKEN: { REDIRECT_URL: string };
+  api_gestor_vectorial_conocimiento: string;
+  TOKEN?: { REDIRECT_URL: string };
 }
 
 export class CatalogoChatApiConfigurationError extends Error {
@@ -30,11 +30,11 @@ export const CATALOGO_CHAT_API_CONFIG = new InjectionToken<CatalogoChatApiConfig
 export function buildCatalogoChatApiConfig(
   environment: CatalogoChatEnvironmentConfig,
 ): CatalogoChatApiConfig {
-  const baseUrl = environment.CHAT_API_BASE_URL.trim().replace(/\/+$/, '');
+  const baseUrl = environment.api_gestor_vectorial_conocimiento.trim().replace(/\/+$/, '');
   return {
     environmentName: environment.entorno === 'prod' ? 'production' : environment.entorno,
     url: baseUrl ? `${baseUrl}${CATALOGO_CHAT_API_PATH}` : '',
-    clientOrigin: environment.TOKEN.REDIRECT_URL,
+    clientOrigin: environment.TOKEN?.REDIRECT_URL ?? (typeof window === 'undefined' ? '' : window.location.origin),
   };
 }
 

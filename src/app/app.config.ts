@@ -23,7 +23,7 @@ import {
 import { chatAuthInterceptor } from './auth/chat-auth.interceptor';
 import { ChatAuthStorageService } from './auth/chat-auth-storage.service';
 
-export function createAppConfig(runtime: CatalogoRuntimeConfig): ApplicationConfig {
+export function createAppConfig(runtime: CatalogoRuntimeConfig & { api_gestor_vectorial_conocimiento: string }): ApplicationConfig {
   const authConfig = chatAuthFromEnvironment(runtime);
   const chatAuthProviders = isChatAuthConfigured(authConfig) ? [
       provideAuth(buildChatOidcConfig(authConfig)),

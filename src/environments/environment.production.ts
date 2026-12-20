@@ -1,20 +1,6 @@
 export const environment = {
   production: true,
   entorno: 'prod' as const,
-  autenticacion: true,
-  notificaciones: false,
-  menuApps: false,
-  appname: 'catalogo',
-  appMenu: 'CATALOGO_MF',
-  TOKEN: {
-    AUTORIZATION_URL: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/authorize',
-    CLIENTE_ID: 'Hf8C39uCspe04rKfWP7mp2pOQF4a',
-    RESPONSE_TYPE: 'id_token token',
-    SCOPE: 'openid',
-    REDIRECT_URL: 'https://catalogo.portaloas.udistrital.edu.co/',
-    SIGN_OUT_URL: 'https://autenticacion.portaloas.udistrital.edu.co/oidc/logout',
-    SIGN_OUT_REDIRECT_URL: 'https://catalogo.portaloas.udistrital.edu.co/',
-    AUTENTICACION_MID: '',
-  },
-  CHAT_API_BASE_URL: '',
+  microcliente_url: '',
+  api_gestor_vectorial_conocimiento: '',
 };

@@ -32,7 +32,6 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
   @ViewChild('messageInput') private messageInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('toggleButton') private toggleButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('loginButton') private loginButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
 
   readonly maxMessageLength = 1000;
@@ -162,14 +161,6 @@ export class CatalogoChatComponent implements OnInit, OnDestroy {
     this.isSending = false;
     this.startSession(true);
     window.setTimeout(() => this.focusInput());
-  }
-
-  login(): void {
-    this.auth.login();
-  }
-
-  logout(): void {
-    this.auth.logout();
   }
 
   sourceDomain(url: string): string {

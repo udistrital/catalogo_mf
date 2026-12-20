@@ -1,20 +1,6 @@
 export const environment = {
   production: false,
   entorno: 'test' as const,
-  autenticacion: true,
-  notificaciones: false,
-  menuApps: false,
-  appname: 'catalogo',
-  appMenu: 'CATALOGO_MF',
-  TOKEN: {
-    AUTORIZATION_URL: 'https://autenticacion.portaloas.udistrital.edu.co/oauth2/authorize',
-    CLIENTE_ID: 'yvXIb7DEJXCCvTvpkBTyQJthBj8a',
-    RESPONSE_TYPE: 'id_token token',
-    SCOPE: 'openid email role documento',
-    REDIRECT_URL: 'https://pruebascatalogo.portaloas.udistrital.edu.co/',
-    SIGN_OUT_URL: 'https://autenticacion.portaloas.udistrital.edu.co/oidc/logout',
-    SIGN_OUT_REDIRECT_URL: 'https://pruebascatalogo.portaloas.udistrital.edu.co/',
-    AUTENTICACION_MID: 'https://autenticacion.portaloas.udistrital.edu.co/apioas/autenticacion_mid/v1/token/userRol',
-  },
-  CHAT_API_BASE_URL: 'http://127.0.0.1:8081/',
+  microcliente_url: 'https://pruebascatalogochatbot.portaloas.udistrital.edu.co/',
+  api_gestor_vectorial_conocimiento: 'http://pruebasapi2.intranetoas.udistrital.edu.co/gestor_vectorial_conocimiento',
 };
