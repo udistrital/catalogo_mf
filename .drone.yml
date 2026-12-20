@@ -45,9 +45,10 @@ steps:
       - push
 
 - name: publish_s3_release
-  image: plugins/s3:1.5.8
+  image: plugins/s3
   settings:
-    bucket: cliente-pruebas
+    bucket:
+      from_secret: BUCKET_CLIENTES_TEST
     access_key:
       from_secret: aws_access_key_id
     secret_key:
@@ -63,9 +64,10 @@ steps:
       - push
 
 - name: publish_s3_master
-  image: plugins/s3:1.5.8
+  image: plugins/s3
   settings:
-    bucket: cliente-prod
+    bucket:
+      from_secret: BUCKET_CLIENTES_PROD
     access_key:
       from_secret: aws_access_key_id
     secret_key:
