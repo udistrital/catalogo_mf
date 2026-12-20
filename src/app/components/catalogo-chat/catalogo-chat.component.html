@@ -27,18 +27,7 @@
               <path d="M12 5a7 7 0 1 0 6.32 4H16a1 1 0 1 1 0-2h5a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0v-2.11A9 9 0 1 1 12 3a1 1 0 1 1 0 2Z" />
             </svg>
           </button>
-          @if (auth.authenticationRequired) {
-            <button
-              type="button"
-              class="icon-button"
-              [attr.aria-label]="'CHAT.ACTION.LOGOUT' | translate"
-              [title]="'CHAT.ACTION.LOGOUT' | translate"
-              (click)="logout()">
-              <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                <path d="M5 3h7a2 2 0 0 1 2 2v2a1 1 0 1 1-2 0V5H5v14h7v-2a1 1 0 1 1 2 0v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm12.3 5.3a1 1 0 0 1 1.4 0l3 3a1 1 0 0 1 0 1.4l-3 3a1 1 0 1 1-1.4-1.4l1.29-1.3H9a1 1 0 1 1 0-2h9.59l-1.3-1.3a1 1 0 0 1 .01-1.4Z" />
-              </svg>
-            </button>
-          }
+
         }
         <button
           #closeButton

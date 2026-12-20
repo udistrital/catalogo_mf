@@ -143,6 +143,7 @@ describe('CatalogoChatComponent', () => {
 
   it('crea una sesión conversacional segura solo al estar autenticado', () => {
     expect(component).toBeTruthy();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[title="Cerrar sesión institucional"]')).toBeNull();
     expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toMatch(
       /^[0-9a-f-]{36}$/i,
     );

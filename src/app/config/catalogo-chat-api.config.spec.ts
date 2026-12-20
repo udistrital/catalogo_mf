@@ -13,24 +13,25 @@ describe('catalogo chat API configuration', () => {
   it('usa una URL local absoluta sin depender del proxy de Angular', () => {
     const config = buildCatalogoChatApiConfig(localEnvironment);
 
-    expect(localEnvironment.TOKEN.RESPONSE_TYPE).toBe('id_token token');
+    expect('TOKEN' in localEnvironment).toBeFalse();
     expect(resolveCatalogoChatApiUrl(config)).toBe(
-      `${localEnvironment.CHAT_API_BASE_URL.replace(/\/+$/, '')}${CATALOGO_CHAT_API_PATH}`,
+      `${localEnvironment.api_gestor_vectorial_conocimiento.replace(/\/+$/, '')}${CATALOGO_CHAT_API_PATH}`,
     );
   });
 
   it('agrega el recurso solo en el servicio y no en los entornos', () => {
-    expect(localEnvironment.CHAT_API_BASE_URL).toMatch(/^https?:\/\//);
+    expect(localEnvironment.api_gestor_vectorial_conocimiento).toMatch(/^https?:\/\//);
     expect(buildCatalogoChatApiConfig({
       ...localEnvironment,
-      CHAT_API_BASE_URL: 'http://127.0.0.1:8081/contexto/v1/',
+      api_gestor_vectorial_conocimiento: 'http://127.0.0.1:8081/contexto/v1/',
     }).url).toBe(`http://127.0.0.1:8081/contexto/v1${CATALOGO_CHAT_API_PATH}`);
   });
 
   it('permite el proxy local del root solo para el recurso exacto del chat', () => {
     const config = buildCatalogoChatApiConfig({
       ...localEnvironment,
-      CHAT_API_BASE_URL: new URL(localEnvironment.TOKEN.REDIRECT_URL).origin,
+      api_gestor_vectorial_conocimiento: 'http://localhost:4200',
+      TOKEN: { REDIRECT_URL: 'http://localhost:4200/' },
     });
     expect(resolveCatalogoChatApiUrl(config)).toBe(`http://localhost:4200${CATALOGO_CHAT_API_PATH}`);
     expect(isCatalogoChatApiRequest(config.url, config)).toBeTrue();
