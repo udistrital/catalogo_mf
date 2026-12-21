@@ -1,12 +1,10 @@
 import { InjectionToken } from '@angular/core';
 
-export const CATALOGO_CHAT_API_PATH = '/api/v1/catalogo/chat';
-
 export type CatalogoChatEnvironmentName = 'local' | 'test' | 'production';
 
 export interface CatalogoChatApiConfig {
   environmentName: CatalogoChatEnvironmentName;
-  url: string;
+  baseUrl: string;
   clientOrigin: string;
 }
 
@@ -30,57 +28,54 @@ export const CATALOGO_CHAT_API_CONFIG = new InjectionToken<CatalogoChatApiConfig
 export function buildCatalogoChatApiConfig(
   environment: CatalogoChatEnvironmentConfig,
 ): CatalogoChatApiConfig {
-  const baseUrl = environment.api_gestor_vectorial_conocimiento.trim().replace(/\/+$/, '');
   return {
     environmentName: environment.entorno === 'prod' ? 'production' : environment.entorno,
-    url: baseUrl ? `${baseUrl}${CATALOGO_CHAT_API_PATH}` : '',
+    baseUrl: environment.api_gestor_vectorial_conocimiento.trim(),
     clientOrigin: environment.TOKEN?.REDIRECT_URL ?? (typeof window === 'undefined' ? '' : window.location.origin),
   };
 }
 
-export function resolveCatalogoChatApiUrl(config: CatalogoChatApiConfig): string {
-  const configuredUrl = config.url.trim();
-  if (!configuredUrl) {
+export function resolveCatalogoChatApiUrl(config: CatalogoChatApiConfig, chatPath: string): string {
+  if (!config.baseUrl.trim() || !chatPath.startsWith('/')) {
     throw new CatalogoChatApiConfigurationError();
   }
 
-  let endpoint: URL;
+  let base: URL;
   let clientOrigin: URL;
   try {
-    endpoint = new URL(configuredUrl);
+    base = new URL(config.baseUrl.trim());
     clientOrigin = new URL(config.clientOrigin);
   } catch {
     throw new CatalogoChatApiConfigurationError();
   }
 
-  const isHttp = endpoint.protocol === 'http:';
-  const isHttps = endpoint.protocol === 'https:';
-  const pathOccurrences = endpoint.pathname.split(CATALOGO_CHAT_API_PATH).length - 1;
+  const isHttp = base.protocol === 'http:';
+  const isHttps = base.protocol === 'https:';
   if (
     (!isHttp && !isHttps)
     || (config.environmentName !== 'local' && !isHttps)
-    || Boolean(endpoint.username)
-    || Boolean(endpoint.password)
-    || Boolean(endpoint.search)
-    || Boolean(endpoint.hash)
-    || endpoint.pathname.includes('//')
-    || !endpoint.pathname.endsWith(CATALOGO_CHAT_API_PATH)
-    || pathOccurrences !== 1
-    || (endpoint.origin === clientOrigin.origin
-      && (config.environmentName !== 'local' || endpoint.pathname !== CATALOGO_CHAT_API_PATH))
+    || Boolean(base.username)
+    || Boolean(base.password)
+    || Boolean(base.search)
+    || Boolean(base.hash)
+    || base.pathname.includes('//')
+    || /\/v1(?:\/|$)|\/catalogo\/chat(?:\/|$)/.test(base.pathname)
+    || (base.origin === clientOrigin.origin && config.environmentName !== 'local')
   ) {
     throw new CatalogoChatApiConfigurationError();
   }
 
+  const endpoint = new URL(base.href.replace(/\/+$/, '') + chatPath);
   return endpoint.href;
 }
 
 export function isCatalogoChatApiRequest(
   requestUrl: string,
   config: CatalogoChatApiConfig,
+  chatPath: string,
 ): boolean {
   try {
-    const endpoint = new URL(resolveCatalogoChatApiUrl(config));
+    const endpoint = new URL(resolveCatalogoChatApiUrl(config, chatPath));
     const request = new URL(requestUrl);
     return request.href === endpoint.href;
   } catch {

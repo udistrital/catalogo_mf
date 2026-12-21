@@ -9,6 +9,9 @@ import {
   resolveCatalogoChatApiUrl,
 } from '../../config/catalogo-chat-api.config';
 
+// WSO2 exposes POST /v1/catalogo/chat under the configured gestor base URL.
+export const CATALOGO_CHAT_API_PATH = '/v1/catalogo/chat';
+
 export interface CatalogoChatSource {
   titulo: string;
   url: string;
@@ -43,7 +46,7 @@ export class CatalogoChatService {
   sendMessage(message: string, sessionId: string): Observable<CatalogoChatResponse> {
     let endpoint: string;
     try {
-      endpoint = resolveCatalogoChatApiUrl(this.apiConfig);
+      endpoint = resolveCatalogoChatApiUrl(this.apiConfig, CATALOGO_CHAT_API_PATH);
     } catch (error) {
       return throwError(() => this.toRequestError(error));
     }

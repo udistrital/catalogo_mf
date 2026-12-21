@@ -6,7 +6,8 @@ describe('environment.development', () => {
     expect('TOKEN' in environment).toBeFalse();
   });
 
-  it('conserva la URL base configurada sin asumir que Flask es WSO2 APIM', () => {
-    expect(environment.api_gestor_vectorial_conocimiento).toMatch(/^https?:\/\//);
+  it('configura únicamente la base WSO2, sin incluir la ruta del chat', () => {
+    expect(environment.api_gestor_vectorial_conocimiento)
+      .toBe('https://autenticacion.portaloas.udistrital.edu.co/apioas/gestor_vectorial_conocimiento');
   });
 });
