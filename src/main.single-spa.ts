@@ -13,14 +13,11 @@ const lifecycles = singleSpaAngular({
     if (!isCatalogoRootConfig(runtime)) {
       throw new Error('Configuración del asistente ausente en el root');
     }
-    // OAuth comes exclusively from the root. Service URLs belong to this MF,
-    // like the Oikos microclients. The local root proxies chat requests.
+    // OAuth comes exclusively from the root; the MF owns the chat API base URL.
     const config = createAppConfig({
       ...runtime,
       assetBaseUrl: environment.microcliente_url || runtime.assetBaseUrl,
-      api_gestor_vectorial_conocimiento: runtime.entorno === 'local'
-        ? new URL(runtime.TOKEN.REDIRECT_URL).origin
-        : environment.api_gestor_vectorial_conocimiento,
+      api_gestor_vectorial_conocimiento: environment.api_gestor_vectorial_conocimiento,
     });
     return bootstrapApplication(AppComponent, {
       ...config,

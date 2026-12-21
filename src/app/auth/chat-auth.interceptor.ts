@@ -10,6 +10,7 @@ import {
   CATALOGO_CHAT_API_CONFIG,
   isCatalogoChatApiRequest,
 } from '../config/catalogo-chat-api.config';
+import { CATALOGO_CHAT_API_PATH } from '../components/catalogo-chat/catalogo-chat.service';
 import { ChatAuthService } from './chat-auth.service';
 
 export function chatAuthInterceptor(
@@ -17,7 +18,7 @@ export function chatAuthInterceptor(
   next: HttpHandlerFn,
 ) {
   const apiConfig = inject(CATALOGO_CHAT_API_CONFIG);
-  if (!isCatalogoChatApiRequest(request.url, apiConfig)) {
+  if (!isCatalogoChatApiRequest(request.url, apiConfig, CATALOGO_CHAT_API_PATH)) {
     return next(request);
   }
 
