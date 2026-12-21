@@ -17,10 +17,11 @@ const translations = {
       ACTION: {
         NEW: 'Nueva conversación',
         LOGOUT: 'Cerrar sesión institucional',
-        CLOSE: 'Cerrar asistente',
+        CLOSE: 'Volver al catálogo',
       },
       AUTH: {
         TITLE: 'Accede con tu cuenta institucional',
+        SIGN_IN_HINT: 'Usa «Iniciar sesión» en el encabezado para comenzar.',
         EXPIRED_TITLE: 'Tu sesión institucional finalizó',
         DESCRIPTION: 'Inicia sesión antes de consultar el asistente.',
         ASSURANCE: 'La autenticación se realiza en el servicio institucional.',
@@ -45,7 +46,7 @@ const translations = {
       COMPOSER: {
         LABEL: 'Escribe tu pregunta',
         PLACEHOLDER: 'Escribe tu consulta sobre un sistema o servicio...',
-        SEND: 'Enviar mensaje',
+        SEND: 'Enviar',
         PRIVACY: 'Las respuestas dependen de la documentación disponible.',
       },
       ERROR: {
@@ -61,10 +62,11 @@ const translations = {
       ACTION: {
         NEW: 'New conversation',
         LOGOUT: 'Sign out',
-        CLOSE: 'Close assistant',
+        CLOSE: 'Back to catalog',
       },
       AUTH: {
         TITLE: 'Sign in with your institutional account',
+        SIGN_IN_HINT: 'Use “Sign in” in the page header to begin.',
         EXPIRED_TITLE: 'Your institutional session has ended',
         DESCRIPTION: 'Sign in before using the assistant.',
         ASSURANCE: 'Authentication uses the institutional service.',
@@ -89,7 +91,7 @@ const translations = {
       COMPOSER: {
         LABEL: 'Write your question',
         PLACEHOLDER: 'Ask about a system or service...',
-        SEND: 'Send message',
+        SEND: 'Send',
         PRIVACY: 'Answers depend on the available documentation.',
       },
       ERROR: { RETRY: 'Try again', UNAVAILABLE: 'Assistant unavailable.' },
@@ -147,6 +149,25 @@ describe('CatalogoChatComponent', () => {
     expect(window.sessionStorage.getItem('catalogo_chat_session_id')).toMatch(
       /^[0-9a-f-]{36}$/i,
     );
+  });
+
+  it('muestra acciones con texto y distingue con iconos a la persona y al asistente', () => {
+    const sessionId = window.sessionStorage.getItem('catalogo_chat_session_id')!;
+    chatService.sendMessage.and.returnValue(of({
+      respuesta: 'Puedes revisar el catálogo.',
+      session_id: sessionId,
+      fuentes: [],
+    }));
+    component.message = '¿Dónde encuentro el sistema?';
+    component.sendCurrentMessage();
+    fixture.detectChanges();
+    const panel = fixture.nativeElement as HTMLElement;
+
+    expect(panel.querySelector('.new-conversation-button')?.textContent).toContain('Nueva conversación');
+    expect(panel.querySelector('.back-action')?.textContent).toContain('Volver al catálogo');
+    expect(panel.querySelector('.send-button')?.textContent).toContain('Enviar');
+    expect(panel.querySelector('.user-row .user-avatar svg')).not.toBeNull();
+    expect(panel.querySelector('.message-row:not(.user-row) .assistant-avatar svg')).not.toBeNull();
   });
 
   it('al abrir el panel no solicita token de aplicación ni envía un POST', () => {
