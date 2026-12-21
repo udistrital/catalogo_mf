@@ -199,10 +199,11 @@
     "ACTION": {
       "NEW": "Nueva conversación",
       "LOGOUT": "Cerrar sesión institucional",
-      "CLOSE": "Cerrar asistente"
+      "CLOSE": "Volver al catálogo"
     },
     "AUTH": {
       "TITLE": "Accede con tu cuenta institucional",
+      "SIGN_IN_HINT": "Usa «Iniciar sesión» en el encabezado para comenzar.",
       "EXPIRED_TITLE": "Tu sesión institucional finalizó",
       "DESCRIPTION": "Para proteger el servicio y asociar cada conversación a su usuario, inicia sesión antes de consultar el asistente.",
       "ASSURANCE": "La autenticación se realiza en el servicio institucional de la Universidad. El catálogo seguirá disponible aunque no inicies sesión.",
@@ -237,7 +238,7 @@
     "COMPOSER": {
       "LABEL": "Escribe tu pregunta",
       "PLACEHOLDER": "Escribe tu consulta sobre un sistema o servicio...",
-      "SEND": "Enviar mensaje",
+      "SEND": "Enviar",
       "PRIVACY": "Las respuestas dependen de la documentación disponible. No compartas información sensible."
     },
     "ERROR": {

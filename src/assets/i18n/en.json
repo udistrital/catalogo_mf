@@ -199,10 +199,11 @@
     "ACTION": {
       "NEW": "New conversation",
       "LOGOUT": "Sign out of institutional session",
-      "CLOSE": "Close assistant"
+      "CLOSE": "Back to catalog"
     },
     "AUTH": {
       "TITLE": "Sign in with your institutional account",
+      "SIGN_IN_HINT": "Use “Sign in” in the page header to begin.",
       "EXPIRED_TITLE": "Your institutional session has ended",
       "DESCRIPTION": "Sign in before using the assistant so the service can protect access and associate each conversation with its user.",
       "ASSURANCE": "Authentication takes place through the University's institutional service. The catalog remains available if you do not sign in.",
@@ -237,7 +238,7 @@
     "COMPOSER": {
       "LABEL": "Write your question",
       "PLACEHOLDER": "Ask about a system or service...",
-      "SEND": "Send message",
+      "SEND": "Send",
       "PRIVACY": "Answers depend on the available documentation. Do not share sensitive information."
     },
     "ERROR": {
